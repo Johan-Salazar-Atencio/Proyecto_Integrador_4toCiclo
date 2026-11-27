@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { RUTAS } from '../../../routes/rutas'
 import { listarPlantasDigitales, ponerMaceta } from '../../../services/jardin'
 import { comprarAbono, comprarItem, obtenerTienda } from '../../../services/tienda'
@@ -13,13 +13,17 @@ import Icono from './Icono'
 import { textosCompra } from './confirmacion'
 import './tienda.css'
 
+const PESTANAS = ['MACETA', 'INVERNADERO', 'FONDO', 'ABONO']
+
 const MS_AVISO = 3000
 
 // Tienda (propuesta E): titulo con las hojas, Abono / Fondos / Macetas en un solo control, macetas en dos
 // columnas (aplicarlas a varias plantas) e invernaderos con su vista previa vertical.
 export default function Tienda() {
   const [estado, setEstado] = useState({ cargando: true, tienda: null, error: '' })
-  const [pestana, setPestana] = useState('MACETA')
+  // La pestana puede venir en la direccion (?pestana=INVERNADERO) desde la coleccion, el jardin o los fondos
+  const [busqueda] = useSearchParams()
+  const [pestana, setPestana] = useState(() => (PESTANAS.includes(busqueda.get('pestana')) ? busqueda.get('pestana') : 'MACETA'))
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [comprandoId, setComprandoId] = useState(null) // abono que se esta comprando: solo su tarjeta muestra el progreso

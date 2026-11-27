@@ -32,6 +32,8 @@ object Routes {
     /** La coleccion abierta en las plantas virtuales: a donde llevan las misiones de cuidado y de evento. */
     const val COLLECTION_DIGITALES = "CollectionScreen/digitales"
     const val TIENDA = "tienda"
+    /** Pestana con que abre la tienda (MACETA, INVERNADERO, FONDO o ABONO); va en el savedStateHandle de la entrada. */
+    const val ARG_PESTANA_TIENDA = "pestana"
     const val MISIONES = "misiones"
     const val LOGROS = "logros"
     const val PERFIL = "perfil"

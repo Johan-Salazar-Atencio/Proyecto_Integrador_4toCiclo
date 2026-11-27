@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { RUTAS } from '../../../routes/rutas'
+import { RUTAS, rutaTienda } from '../../../routes/rutas'
 import Invernadero, { ALTO, ANCHO, centroColumna, repisa } from '../../../components/Invernadero'
 import PlantaPixel from '../../../components/PlantaPixel'
 import { momentoDelDia } from '../../../services/arte'
@@ -230,7 +230,7 @@ export default function ColeccionVirtual({ digitales, consulta = '', onCambio, o
           <span className="virtual-tema-nombre">{i.nombre}<small>{i.codigo === tema ? 'Tema actual' : 'Disponible'}</small></span>
         </button>
       ))}
-      <Link to={RUTAS.TIENDA} className="virtual-menu-mas">Conseguir más temas en la tienda</Link>
+      <Link to={rutaTienda('INVERNADERO')} className="virtual-menu-mas">Conseguir más temas en la tienda</Link>
     </>
   )
 

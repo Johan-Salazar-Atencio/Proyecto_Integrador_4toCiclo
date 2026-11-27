@@ -132,7 +132,8 @@ internal fun consejo(planta: PlantSummary): String {
 fun VirtualGardenScreen(
     onBack: () -> Unit = {},
     onScan: () -> Unit = {},
-    onTienda: () -> Unit = {},
+    /** Abre la tienda en esa pestana (FONDO, ABONO...). */
+    onTienda: (pestana: String) -> Unit = {},
     viewModel: GardenViewModel = viewModel(factory = GardenViewModel.Factory),
     escenaViewModel: EscenaViewModel = viewModel(factory = EscenaViewModel.Factory)
 ) {
@@ -206,7 +207,7 @@ fun VirtualGardenScreen(
                     },
                     onTienda = {
                         viewModel.cerrarFondos()
-                        onTienda()
+                        onTienda("FONDO")
                     },
                     onCerrar = viewModel::cerrarFondos
                 )
@@ -228,7 +229,7 @@ fun VirtualGardenScreen(
                     },
                     onTienda = {
                         viewModel.cerrarAbonos()
-                        onTienda()
+                        onTienda("ABONO")
                     },
                     onCerrar = viewModel::cerrarAbonos
                 )
@@ -277,7 +278,7 @@ fun VirtualGardenScreen(
                             }
                         }
                     },
-                    onTienda = onTienda,
+                    onTienda = { onTienda("ABONO") },
                     onFondos = {
                         viewModel.abrirFondos { mensaje ->
                             scope.launch {

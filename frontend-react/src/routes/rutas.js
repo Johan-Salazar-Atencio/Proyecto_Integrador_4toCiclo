@@ -18,6 +18,9 @@ export const RUTAS = {
   DEMO_PLANTA: '/demo-planta',
 }
 
+// Tienda abierta en una pestana: /tienda?pestana=INVERNADERO (MACETA, INVERNADERO, FONDO o ABONO)
+export const rutaTienda = (pestana) => `${RUTAS.TIENDA}?pestana=${pestana}`
+
 // Rutas del panel de administracion
 export const RUTAS_ADMIN = {
   LOGIN: '/admin',

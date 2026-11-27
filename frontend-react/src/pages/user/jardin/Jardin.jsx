@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { RUTAS } from '../../../routes/rutas'
+import { RUTAS, rutaTienda } from '../../../routes/rutas'
 import { obtenerEventoActivo, urlImagen } from '../../../services/home'
 import { cuidarPlanta, golpeVisto, obtenerPlantaJardin, prevenirPlanta, revivirPlanta } from '../../../services/jardin'
 import { obtenerAbonos, usarAbono } from '../../../services/tienda'
@@ -345,7 +345,7 @@ export default function Jardin() {
             )}
           </>
         )}
-        <Link className="jardin-tienda-enlace" to={RUTAS.TIENDA}>🛒 Ir a la tienda</Link>
+        <Link className="jardin-tienda-enlace" to={rutaTienda('ABONO')}>🛒 Ir a la tienda</Link>
       </div>
 
       {fondosAbierto && (

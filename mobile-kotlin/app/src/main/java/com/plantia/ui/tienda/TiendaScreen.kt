@@ -74,13 +74,17 @@ private const val CAT_ABONO = "ABONO"
 @Composable
 fun TiendaScreen(
     onBack: () -> Unit = {},
+    /** Pestana con que abre (p. ej. ABONO desde el jardin); null o desconocida = Macetas. */
+    pestanaInicial: String? = null,
     viewModel: TiendaViewModel = viewModel(factory = TiendaViewModel.Factory)
 ) {
     // QA-64: antes "Comprar" cobraba al primer toque, sin confirmar
     var porComprar by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.plantia.data.model.TiendaItem?>(null) }
     IconosOscurosEnBarraDeEstado()
     val snackbar = remember { SnackbarHostState() }
-    var pestana by rememberSaveable { mutableStateOf(CAT_MACETA) }
+    var pestana by rememberSaveable {
+        mutableStateOf(pestanaInicial?.takeIf { it in setOf(CAT_MACETA, CAT_INVERNADERO, CAT_FONDO, CAT_ABONO) } ?: CAT_MACETA)
+    }
 
     LaunchedEffect(viewModel.aviso) {
         viewModel.aviso?.let {

@@ -213,13 +213,20 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             VirtualGardenScreen(
                 onBack = { navController.popBackStack() },
                 onScan = { navController.navigate(Routes.SCAN) },
-                onTienda = { navController.navigate(Routes.TIENDA) }
+                onTienda = { pestana ->
+                    // La pestana viaja en el estado de la entrada nueva: la ruta sigue siendo "tienda" (barra inferior)
+                    navController.navigate(Routes.TIENDA)
+                    navController.currentBackStackEntry?.savedStateHandle?.set(Routes.ARG_PESTANA_TIENDA, pestana)
+                }
             )
         }
 
         // Tienda
-        composable(Routes.TIENDA) {
-            TiendaScreen(onBack = { navController.popBackStack() })
+        composable(Routes.TIENDA) { entrada ->
+            TiendaScreen(
+                onBack = { navController.popBackStack() },
+                pestanaInicial = entrada.savedStateHandle.get<String>(Routes.ARG_PESTANA_TIENDA)
+            )
         }
 
         // Coleccion

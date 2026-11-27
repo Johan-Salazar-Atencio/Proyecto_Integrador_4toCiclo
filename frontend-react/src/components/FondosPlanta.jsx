@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { RUTAS } from '../routes/rutas'
+import { rutaTienda } from '../routes/rutas'
 import { listarFondosPlanta, ponerFondoPlanta } from '../services/tienda'
 import VistasDelTema from './VistasDelTema'
 import './fondos-planta.css'
@@ -68,7 +68,7 @@ export default function FondosPlanta({ planta, onCerrar, onCambio }) {
           ))}
         </div>
 
-        <Link className="fondos-planta-tienda" to={RUTAS.TIENDA}>🛒 Conseguir más fondos en la tienda</Link>
+        <Link className="fondos-planta-tienda" to={rutaTienda('FONDO')}>🛒 Conseguir más fondos en la tienda</Link>
       </section>
     </div>
   )
