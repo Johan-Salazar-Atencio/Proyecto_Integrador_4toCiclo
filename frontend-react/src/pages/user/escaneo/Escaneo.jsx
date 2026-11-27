@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { RUTAS } from '../../../routes/rutas'
 import { escanear } from '../../../services/escaneo'
 import { pausarCelebraciones } from '../../../services/avisoLogros'
-import { escaneosRecientes } from '../../../services/historial'
 import Icono from '../coleccion/Iconos'
 import EsperaEscaneo from './EsperaEscaneo'
 import './escaneo.css'
@@ -17,7 +16,6 @@ export default function Escaneo() {
   const [fase, setFase] = useState('espera') // espera | enviando | exito
   const [error, setError] = useState('')
   const [arrastrando, setArrastrando] = useState(false)
-  const [recientes, setRecientes] = useState([])
   const control = useRef(null)
   const temporizador = useRef(null)
   const irA = useNavigate()
@@ -26,9 +24,6 @@ export default function Escaneo() {
   // (y reanuda los logros: si se va a la ficha, la revelacion los vuelve a pausar en el mismo paso)
   useEffect(() => () => { control.current?.abort(); clearTimeout(temporizador.current); pausarCelebraciones(false) }, [])
   useEffect(() => () => { if (vista) URL.revokeObjectURL(vista) }, [vista])
-
-  // Los escaneos recientes solo acompañan: si fallan, la columna queda vacia
-  useEffect(() => { escaneosRecientes().then((r) => setRecientes(r.slice(0, 5))).catch(() => {}) }, [])
 
   const elegir = (nuevo) => {
     if (!nuevo) return
@@ -111,22 +106,6 @@ export default function Escaneo() {
           </div>
         </div>
 
-        <aside className="escaneo-recientes">
-          <div className="escaneo-recientes-cab">
-            <h3>Escaneos recientes</h3>
-            <Link to={RUTAS.HISTORIAL}>Ver historial</Link>
-          </div>
-          {recientes.length === 0 ? (
-            <p className="escaneo-recientes-vacio">Aquí verás las últimas plantas que identifiques.</p>
-          ) : (
-            recientes.map((r) => (
-              <div key={r.id} className="escaneo-reciente">
-                <span className="escaneo-reciente-foto" style={r.statusColor ? { color: r.statusColor } : undefined}><Icono nombre="leaf" tam={24} /></span>
-                <div><b>{r.plantName}</b><small>{r.confidence}</small></div>
-              </div>
-            ))
-          )}
-        </aside>
       </div>
 
       {fase !== 'espera' && <EsperaEscaneo foto={vista} listo={fase === 'exito'} onCancelar={cancelar} />}

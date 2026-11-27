@@ -46,22 +46,9 @@
 .escaneo-otra { padding: 13px 22px; background: transparent; border: 1.5px solid var(--linea); border-radius: 18px; color: var(--texto-suave); font-size: 1rem; font-weight: 800; cursor: pointer; }
 .escaneo-otra:hover { border-color: var(--primario); color: var(--primario); }
 
-/* Escaneos recientes: debajo en angosto, al lado en ancho */
-.escaneo-recientes { display: flex; flex-direction: column; gap: 10px; padding: 18px; background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); }
-.escaneo-recientes-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.escaneo-recientes-cab h3 { font-size: 1.05rem; font-weight: 800; }
-.escaneo-recientes-cab a { color: var(--primario); font-size: 0.8rem; font-weight: 800; }
-.escaneo-recientes-vacio { padding: 12px 4px; color: var(--texto-suave); font-size: 0.9rem; }
-.escaneo-reciente { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--superficie-2); border-radius: 18px; }
-.escaneo-reciente-foto { display: grid; place-items: center; flex: none; width: 52px; height: 52px; background: var(--tinte); color: var(--primario); border-radius: 14px; }
-.escaneo-reciente div { display: flex; flex-direction: column; min-width: 0; }
-.escaneo-reciente b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
-.escaneo-reciente small { color: var(--texto-suave); font-weight: 700; }
-
+/* Sin la columna de recientes: una sola columna centrada tambien en pantallas anchas */
 @media (min-width: 1000px) {
-  .escaneo { max-width: none; margin: 0; }
-  .escaneo-cuerpo { display: grid; grid-template-columns: 1.6fr 1fr; align-items: start; }
-  .escaneo-zona { min-height: 540px; }
+  .escaneo-zona { min-height: 480px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
