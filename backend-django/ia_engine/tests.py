@@ -19,6 +19,50 @@ class PromptTests(SimpleTestCase):
         self.assertTrue(base.prompt_cuidados(""))
 
 
+class PromptTarjetasTests(SimpleTestCase):
+    """El prompt pide el formato de las tarjetas de la ficha (titulo corto, frases-paso, dato rapido)."""
+
+    def test_los_dos_prompts_llevan_las_reglas_de_las_tarjetas(self):
+        for prompt in (base.PROMPT_IDENTIFICAR, base.prompt_cuidados("Rosa", "Rosa sp.")):
+            self.assertIn(base.REGLAS_CUIDADOS, prompt)
+            for tipo in ("RIEGO", "LUZ", "TEMPERATURA", "SUSTRATO", "ABONO"):
+                self.assertIn(tipo, prompt)
+
+
+class CuidadosTarjetasTests(SimpleTestCase):
+    def cuidados(self, items):
+        return base.normalizar_identificacion({"nombre_comun": "X", "cuidados": items}, "{}")["cuidados"]
+
+    def test_ordena_como_la_ficha_y_deja_uno_por_tipo(self):
+        r = self.cuidados([
+            {"tipo": "ABONO", "titulo": "Abono", "contenido": "Cada 15 dias."},
+            {"tipo": "RIEGO", "titulo": "Riego moderado", "contenido": "Cada 7 dias."},
+            {"tipo": "RIEGO", "titulo": "Otro riego", "contenido": "Repetido."},
+            {"tipo": "LUZ", "titulo": "Luz indirecta", "contenido": "De 6 a 8 horas."},
+        ])
+        self.assertEqual([c["tipo"] for c in r], ["RIEGO", "LUZ", "ABONO"])
+        self.assertEqual(r[0]["titulo"], "Riego moderado")
+
+    def test_titulo_corto_sin_punto(self):
+        r = self.cuidados([{"tipo": "LUZ", "titulo": "luz brillante pero indirecta durante gran parte del dia.", "contenido": "x"}])
+        self.assertLessEqual(len(r[0]["titulo"]), 40)
+        self.assertFalse(r[0]["titulo"].endswith("."))
+        self.assertTrue(r[0]["titulo"][0].isupper())
+
+    def test_contenido_en_frases_completas_y_sin_markdown(self):
+        r = self.cuidados([{"tipo": "RIEGO", "titulo": "t", "contenido": "**Riega** cada 7 dias. Evita encharcar. Usa agua reposada. Vacia el plato. Revisa el drenaje"}])
+        self.assertEqual(r[0]["contenido"], "Riega cada 7 dias. Evita encharcar. Usa agua reposada. Vacia el plato.")
+
+    def test_toxicidad_y_plagas_que_no_aplican_se_quitan(self):
+        r = self.cuidados([
+            {"tipo": "TOXICIDAD", "titulo": "No toxica", "contenido": "No es toxica para mascotas ni personas."},
+            {"tipo": "PLAGAS", "titulo": "Sana", "contenido": "No se observan plagas en la foto."},
+            {"tipo": "TOXICIDAD", "titulo": "Toxica para gatos", "contenido": "Es toxica para gatos y perros: causa vomitos."},
+        ])
+        self.assertEqual([c["tipo"] for c in r], ["TOXICIDAD"])
+        self.assertIn("gatos", r[0]["contenido"])
+
+
 class ParseJsonTests(SimpleTestCase):
     def test_con_fences(self):
         texto = '```json\n{"a": 1}\n```'
