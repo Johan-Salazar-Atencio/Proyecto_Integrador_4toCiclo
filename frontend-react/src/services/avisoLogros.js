@@ -10,6 +10,14 @@ export function logrosDeRespuesta(datos) {
   return Array.isArray(lista) ? lista.filter((l) => l && l.idLogro > 0) : []
 }
 
+// Una pantalla a pantalla completa (la revelacion del escaneo) puede pausar las celebraciones para que no se
+// tapen: los logros esperan en cola y salen al reanudar.
+export const PAUSA_LOGROS = 'plantia:logros-pausa'
+export function pausarCelebraciones(pausa, destino = globalThis) {
+  if (typeof destino?.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return
+  destino.dispatchEvent(new CustomEvent(PAUSA_LOGROS, { detail: Boolean(pausa) }))
+}
+
 export function avisarLogros(logros, destino = globalThis) {
   if (!logros?.length || typeof destino?.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return
   destino.dispatchEvent(new CustomEvent(AVISO_LOGROS, { detail: logros }))

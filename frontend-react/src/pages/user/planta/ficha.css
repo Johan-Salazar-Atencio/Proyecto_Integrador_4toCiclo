@@ -1,32 +1,40 @@
 .ficha { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 
-.ficha-cabecera { padding: 0; overflow: hidden; }
-.ficha-foto { position: relative; display: grid; place-items: center; height: 260px; background: var(--tinte); font-size: 4rem; }
+/* Cabecera: foto real y gemela pixel lado a lado (una sola si no hay gemela) */
+.ficha-hero { padding: 12px; overflow: hidden; }
+.ficha-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ficha-dupla-sola { grid-template-columns: 1fr; }
+.ficha-foto, .ficha-gemela { position: relative; margin: 0; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; }
+.ficha-dupla-sola .ficha-foto { aspect-ratio: 16 / 9; }
+.ficha-foto { display: grid; place-items: center; background: var(--tinte); font-size: 4rem; }
 .ficha-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ficha-precision { position: absolute; left: 14px; bottom: 14px; padding: 6px 12px; background: var(--velo); color: #fff; border-radius: 999px; font-size: 0.8rem; font-weight: 700; backdrop-filter: blur(4px); }
-.ficha-nombre { padding: 16px 20px 20px; }
-.ficha-nombre h2 { font-size: 1.5rem; }
+.ficha-gemela { background: radial-gradient(circle at 50% 62%, #2f5b3f 0%, #183326 60%, #10241a 100%); }
+.ficha-foto figcaption, .ficha-gemela figcaption {
+  position: absolute; left: 10px; bottom: 10px; padding: 4px 10px; border-radius: 999px;
+  background: rgb(12 23 18 / 70%); color: #f1f7f2; font-size: 0.75rem; font-weight: 800;
+}
+.ficha-nombre { padding: 14px 8px 4px; }
+.ficha-nombre h2 { font-size: 1.6rem; line-height: 1.15; }
 .ficha-nombre p { margin-top: 4px; color: var(--texto-suave); font-style: italic; }
+.ficha-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ficha-etiqueta { padding: 4px 10px; border-radius: 999px; background: var(--superficie-2); font-size: 0.8rem; font-weight: 700; }
+.ficha-etiqueta-alerta { background: var(--ambar-claro); color: #92400e; }
+.ficha-etiqueta-ok { background: var(--verde-claro); }
 
-.ficha-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.ficha-chip { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: var(--radio); }
-.ficha-chip > span { font-size: 1.4rem; }
-.ficha-chip small { color: var(--texto-suave); }
-.ficha-chip b { font-size: 0.9rem; }
+/* Guia de cuidados: todo a la vista, en tarjetas (dos columnas en pantallas anchas) */
+.ficha-guia { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.ficha-cuidado { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.ficha-cuidado header { display: flex; align-items: center; gap: 12px; }
+.ficha-cuidado header div { display: flex; flex-direction: column; min-width: 0; }
+.ficha-cuidado header small { color: var(--texto-suave); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.ficha-cuidado header b { font-size: 1rem; line-height: 1.25; }
+.ficha-cuidado-icono { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 14px; font-size: 1.3rem; }
+.ficha-cuidado p { margin: 0; color: var(--texto-suave); font-size: 0.92rem; line-height: 1.5; }
 
-.ficha-cuidados { display: flex; flex-direction: column; gap: 10px; }
-.ficha-cuidado { padding: 0; }
-.ficha-cuidado summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; font-weight: 700; cursor: pointer; list-style: none; }
-.ficha-cuidado summary::-webkit-details-marker { display: none; }
-.ficha-cuidado summary::after { content: '▾'; margin-left: auto; color: var(--texto-suave); transition: transform var(--transicion); }
-.ficha-cuidado[open] summary::after { transform: rotate(180deg); }
-.ficha-cuidado-icono { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; font-size: 1.2rem; }
-.ficha-cuidado p { padding: 0 16px 16px 66px; color: var(--texto-suave); line-height: 1.55; animation: aparece 0.3s ease; }
-
-.ficha-diagnostico { display: flex; flex-direction: column; gap: 8px; }
+.ficha-diagnostico { display: flex; flex-direction: column; gap: 8px; background: var(--ambar-claro); }
 .ficha-diagnostico h2 { font-size: 1.05rem; }
 .ficha-diagnostico p { color: var(--texto-suave); line-height: 1.55; white-space: pre-line; }
-.ficha-recortado { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ficha-recortado { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .ficha-leer { align-self: flex-start; border: 0; background: transparent; color: var(--primario); font-weight: 800; cursor: pointer; }
 
 .ficha-fallo { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; background: var(--rojo-claro); }
@@ -50,12 +58,12 @@
 }
 
 @media (max-width: 560px) {
-  .ficha-resumen { grid-template-columns: 1fr; }
-  .ficha-foto { height: 220px; }
+  .ficha-guia { grid-template-columns: 1fr; }
+  .ficha-acciones { grid-template-columns: 1fr; }
 }
+.ficha-cancelar { grid-column: 1 / -1; }
 
 /* Tarjetas con borde fino y botones del nuevo diseno */
 .ficha .tarjeta { border: 1px solid var(--linea); }
-.ficha-chip { background: var(--superficie-2); }
 .ficha .boton-principal { background: var(--primario); background-image: none; color: var(--sobre-primario); box-shadow: none; border-radius: 18px; font-weight: 800; }
 .ficha .boton-suave { background: var(--superficie-2); color: var(--texto); }

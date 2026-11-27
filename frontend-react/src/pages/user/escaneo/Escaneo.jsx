@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { RUTAS } from '../../../routes/rutas'
 import { escanear } from '../../../services/escaneo'
+import { pausarCelebraciones } from '../../../services/avisoLogros'
 import { escaneosRecientes } from '../../../services/historial'
 import Icono from '../coleccion/Iconos'
 import EsperaEscaneo from './EsperaEscaneo'
@@ -22,7 +23,8 @@ export default function Escaneo() {
   const irA = useNavigate()
 
   // Libera la vista previa y cancela lo pendiente al salir
-  useEffect(() => () => { control.current?.abort(); clearTimeout(temporizador.current) }, [])
+  // (y reanuda los logros: si se va a la ficha, la revelacion los vuelve a pausar en el mismo paso)
+  useEffect(() => () => { control.current?.abort(); clearTimeout(temporizador.current); pausarCelebraciones(false) }, [])
   useEffect(() => () => { if (vista) URL.revokeObjectURL(vista) }, [vista])
 
   // Los escaneos recientes solo acompañan: si fallan, la columna queda vacia
@@ -41,11 +43,14 @@ export default function Escaneo() {
     control.current = new AbortController()
     setError('')
     setFase('enviando')
+    // Los logros del escaneo llegan con la respuesta: esperan a la revelacion de la ficha para no taparla
+    pausarCelebraciones(true)
     try {
       const resultado = await escanear(archivo, control.current.signal)
       setFase('exito')
       temporizador.current = setTimeout(() => irA(RUTAS.FICHA, { state: { resultado } }), MS_CHECK)
     } catch (err) {
+      pausarCelebraciones(false)
       if (err.name === 'AbortError') return
       setFase('espera')
       setError(err instanceof TypeError || err.estado >= 500

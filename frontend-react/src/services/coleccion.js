@@ -19,7 +19,7 @@ export async function agregarColeccion(idEscaneo) {
 export async function detalleColeccion(id) {
   const detalle = await llamar(`/coleccion/${id}`)
   if (!detalle?.item) throw new Error('Planta no encontrada')
-  const { item, cuidados } = detalle
+  const { item, cuidados, apariencia } = detalle
   return {
     idEscaneo: 0,
     idCatalogo: item.idCatalogo,
@@ -28,5 +28,7 @@ export async function detalleColeccion(id) {
     confianza: null,
     imagenUrl: urlImagen(item.fotoUrl),
     cuidados: cuidados || [],
+    apariencia: apariencia || null, // para su gemela pixel en la ficha
+    esToxicaMascotas: Boolean(item.esToxicaMascotas),
   }
 }

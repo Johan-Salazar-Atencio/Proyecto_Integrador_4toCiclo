@@ -1,0 +1,97 @@
+/* Revelacion del escaneo: pantalla completa oscura, como un juego, en ambos temas (la gemela pixel destaca). */
+.revelacion {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 80% at 50% 30%, #1d3b2c 0%, #0c1712 70%);
+  color: #f1f7f2;
+  overflow-y: auto;
+  cursor: pointer;
+}
+.revelacion-carta, .revelacion-carta * { cursor: auto; }
+.revelacion-carta button { cursor: pointer; }
+
+/* Escena de 256 x 256: la gemela a x4 (64 x 4), sin suavizar */
+.revelacion-escena {
+  position: relative; flex-shrink: 0;
+  width: 256px; height: 256px;
+  border-radius: 28px; overflow: hidden;
+  background: radial-gradient(circle at 50% 62%, #2f5b3f 0%, #183326 60%, #10241a 100%);
+  box-shadow: 0 0 0 2px #2f5b3f, 0 18px 50px rgb(0 0 0 / 45%);
+  transition: transform 0.5s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+.revelacion-foto, .revelacion-pixel { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; transition: opacity 0.25s ease; }
+.revelacion-gemela { position: absolute; inset: 0; transition: opacity 0.35s ease, transform 0.6s cubic-bezier(.2, 1.5, .4, 1); }
+.oculta { opacity: 0; pointer-events: none; }
+.revelacion-gemela.oculta { transform: scale(0.6); }
+
+/* Linea de escaneo que barre la foto */
+.revelacion-linea {
+  position: absolute; left: 0; right: 0; top: 0; height: 26%;
+  background: linear-gradient(180deg, transparent, rgb(163 230 53 / 55%) 85%, #d9f99d);
+  border-bottom: 2px solid #ecfccb;
+  animation: revelacion-barrido 1.1s ease-in-out forwards;
+}
+@keyframes revelacion-barrido { from { transform: translateY(-100%); } to { transform: translateY(390%); } }
+
+/* Destello al aparecer la gemela */
+.revelacion-destello { position: absolute; inset: 0; background: #fff; animation: revelacion-destello 0.65s ease-out forwards; }
+@keyframes revelacion-destello { from { opacity: 0.95; } to { opacity: 0; } }
+
+.revelacion-etiqueta {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  padding: 4px 12px; border-radius: 999px;
+  background: rgb(12 23 18 / 72%); color: #d9f99d;
+  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap;
+}
+
+.revelacion-texto { margin: 0; color: #b9d3c1; font-weight: 700; }
+.revelacion-saltar {
+  position: absolute; right: 16px; top: 16px;
+  padding: 8px 14px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 999px;
+  background: transparent; color: #d7e7dc; font: inherit; font-size: 0.85rem; font-weight: 700;
+}
+
+/* Carta con lo esencial */
+.revelacion-carta {
+  width: 100%; max-width: 380px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 18px 18px 16px; border-radius: 26px;
+  background: #f8fbf7; color: #10231a; text-align: center;
+  box-shadow: 0 22px 60px rgb(0 0 0 / 40%);
+  animation: revelacion-sube 0.45s cubic-bezier(.2, 1.2, .4, 1) both;
+}
+@keyframes revelacion-sube { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+.revelacion-chip { padding: 4px 12px; border-radius: 999px; background: #e7efe9; color: #3f5a4a; font-size: 0.8rem; font-weight: 800; }
+.revelacion-chip.nueva { background: #ecfccb; color: #3f6212; }
+.revelacion-carta h2 { margin: 2px 0 0; font-size: 1.6rem; line-height: 1.15; }
+.revelacion-cientifico { margin: 0; color: #5b7465; font-style: italic; }
+.revelacion-datos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 0.8rem; font-weight: 700; color: #46604f; }
+.revelacion-datos span { padding: 3px 10px; border-radius: 999px; background: #eef4ef; }
+.revelacion-datos .revelacion-premio { background: #fef3c7; color: #92400e; }
+.revelacion-cuidados { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; margin: 4px 0 2px; padding: 0; list-style: none; }
+.revelacion-cuidados li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 16px; font-size: 0.72rem; line-height: 1.2; }
+.revelacion-cuidados li span { font-size: 1.1rem; }
+.revelacion-aviso { margin: 0; font-size: 0.8rem; color: #3f5a4a; }
+.revelacion-error { margin: 0; font-size: 0.85rem; font-weight: 700; color: #b91c1c; }
+.revelacion-adoptar {
+  width: 100%; margin-top: 4px; padding: 14px; border: 0; border-radius: 18px;
+  background: #a3e635; color: #10231a; font: inherit; font-size: 1.05rem; font-weight: 800;
+  box-shadow: 0 6px 0 #65a30d;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.revelacion-adoptar:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #65a30d; }
+.revelacion-adoptar:disabled { opacity: 0.6; cursor: default; }
+.revelacion-adoptar:focus-visible, .revelacion-secundarias button:focus-visible, .revelacion-saltar:focus-visible { outline: 3px solid #15803d; outline-offset: 3px; }
+.revelacion-secundarias { display: flex; justify-content: center; gap: 6px; width: 100%; }
+.revelacion-secundarias button {
+  flex: 1; padding: 10px 8px; border: 1px solid #d5e2d8; border-radius: 14px;
+  background: transparent; color: #24402f; font: inherit; font-size: 0.85rem; font-weight: 700;
+}
+.revelacion-secundarias button:disabled { opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .revelacion-carta, .revelacion-linea, .revelacion-destello { animation: none; }
+  .revelacion-escena, .revelacion-gemela, .revelacion-foto, .revelacion-pixel { transition: none; }
+}
