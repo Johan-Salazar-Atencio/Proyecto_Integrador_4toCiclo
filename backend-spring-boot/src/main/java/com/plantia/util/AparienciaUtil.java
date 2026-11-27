@@ -48,4 +48,16 @@ public final class AparienciaUtil {
             return null;
         }
     }
+
+    /** Lee la apariencia guardada (JSON) y la devuelve limpia; null si no hay o no se puede leer. */
+    public static Map<String, Object> deJson(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return limpiar(JSON.readValue(json, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { }));
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
 }

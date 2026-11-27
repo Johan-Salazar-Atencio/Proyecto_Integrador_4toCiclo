@@ -47,6 +47,7 @@ class PlantasServiceTest {
     private PlantaCatalogoRepository catalogoRepo;
     private com.plantia.repositories.ItemTiendaRepository itemRepo;
     private Usuario usuario;
+    private ColeccionService coleccion;
 
     @BeforeEach
     void preparar() {
@@ -67,7 +68,8 @@ class PlantasServiceTest {
         usuario = new Usuario();
         when(usuarioRepo.findById(any())).thenReturn(Optional.of(usuario));
         service = new PlantasService(plantaRepo, catalogoRepo, escaneoRepo, progreso, eventos,
-                usuarioRepo, new ParametrosJuego(mock(ParametroJuegoRepository.class)), itemRepo, new ObjectMapper());
+                usuarioRepo, new ParametrosJuego(mock(ParametroJuegoRepository.class)), itemRepo, new ObjectMapper(),
+                coleccion = mock(ColeccionService.class));
 
         PlantaUsuario planta = new PlantaUsuario();
         planta.setIdUsuario(DUENO);
@@ -645,5 +647,35 @@ class PlantasServiceTest {
         org.mockito.InOrder orden = org.mockito.Mockito.inOrder(usuarioRepo, plantaRepo);
         orden.verify(usuarioRepo).bloquear(DUENO);
         orden.verify(plantaRepo).save(any());
+    }
+
+    @Test
+    void digitalizarUnEscaneoTambienLoGuardaEnLaColeccion() {
+        EscaneoHistorial escaneo = new EscaneoHistorial();
+        escaneo.setIdEscaneo(21);
+        escaneo.setIdUsuario(DUENO);
+        escaneo.setIdCatalogo(5);
+        when(escaneoRepo.findById(21)).thenReturn(Optional.of(escaneo));
+
+        service.digitalizar(DUENO, 21, null);
+
+        verify(coleccion).agregar(DUENO, 5, escaneo);
+    }
+
+    @Test
+    void digitalizarDesdeLaColeccionSoloLaGuardaSiFaltaba() {
+        EscaneoHistorial ultimo = new EscaneoHistorial();
+        when(escaneoRepo.findFirstByIdUsuarioAndIdCatalogoOrderByFechaEscaneoDesc(DUENO, 5)).thenReturn(Optional.of(ultimo));
+
+        service.digitalizar(DUENO, null, 5);
+
+        verify(coleccion).agregarSiFalta(DUENO, 5, ultimo);
+        verify(coleccion, never()).agregar(any(), any(), any());
+    }
+
+    @Test
+    void unEscaneoAjenoNoSeGuardaEnLaColeccion() {
+        assertThatThrownBy(() -> service.digitalizar(OTRO, 20, null));
+        org.mockito.Mockito.verifyNoInteractions(coleccion);
     }
 }

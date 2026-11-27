@@ -41,6 +41,7 @@ public class PlantasService {
     private final ParametrosJuego parametros;
     private final ItemTiendaRepository itemRepo;
     private final ObjectMapper json;
+    private final ColeccionService coleccionService;
 
     public PlantasService(PlantaUsuarioRepository plantaRepo,
                           PlantaCatalogoRepository catalogoRepo,
@@ -50,7 +51,8 @@ public class PlantasService {
                           UsuarioRepository usuarioRepo,
                           ParametrosJuego parametros,
                           ItemTiendaRepository itemRepo,
-                          ObjectMapper json) {
+                          ObjectMapper json,
+                          ColeccionService coleccionService) {
         this.plantaRepo = plantaRepo;
         this.catalogoRepo = catalogoRepo;
         this.escaneoRepo = escaneoRepo;
@@ -60,6 +62,7 @@ public class PlantasService {
         this.parametros = parametros;
         this.itemRepo = itemRepo;
         this.json = json;
+        this.coleccionService = coleccionService;
     }
 
     // Reglas del jardin digital (antes vivian solo en la web, en store/jardinSimulado.js)
@@ -104,6 +107,7 @@ public class PlantasService {
         plantaRepo.bloquearDeUsuario(userId);
         String foto = null;
         String apariencia;
+        EscaneoHistorial origen;
         if (idEscaneo != null) {
             EscaneoHistorial escaneo = escaneoRepo.findById(idEscaneo)
                     .filter(e -> userId.equals(e.getIdUsuario()))
@@ -114,11 +118,12 @@ public class PlantasService {
             idCatalogo = escaneo.getIdCatalogo();
             foto = escaneo.getImagenFotoUrl();
             apariencia = escaneo.getApariencia();
+            origen = escaneo;
         } else if (idCatalogo != null) {
             // Solo una especie que el usuario escaneo: antes bastaba un id del catalogo global y se cobraba por cada una
-            apariencia = escaneoRepo.findFirstByIdUsuarioAndIdCatalogoOrderByFechaEscaneoDesc(userId, idCatalogo)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Esa especie no esta en tu coleccion"))
-                    .getApariencia();
+            origen = escaneoRepo.findFirstByIdUsuarioAndIdCatalogoOrderByFechaEscaneoDesc(userId, idCatalogo)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Esa especie no esta en tu coleccion"));
+            apariencia = origen.getApariencia();
         } else {
             throw new IllegalArgumentException("Falta idEscaneo o idCatalogo");
         }
@@ -127,6 +132,15 @@ public class PlantasService {
 
         List<PlantaUsuario> suyas = plantaRepo.findByIdUsuarioOrderByFechaPlantadoDesc(userId);
         final Integer especie = catalogo.getIdCatalogo();
+        // Toda planta digitalizada queda tambien en la coleccion (al reves no: "Guardar" solo guarda). Va en esta misma
+        // transaccion: si la digitalizacion falla (jardin lleno, en el baul...) tampoco se guarda.
+        if (coleccionService != null) {
+            if (idEscaneo != null) {
+                coleccionService.agregar(userId, especie, origen); // el mismo escaneo ya guardado no suma otra vista
+            } else {
+                coleccionService.agregarSiFalta(userId, especie, origen);
+            }
+        }
         PlantaUsuario existente = suyas.stream()
                 .filter(p -> especie.equals(p.getIdCatalogo()))
                 .findFirst()

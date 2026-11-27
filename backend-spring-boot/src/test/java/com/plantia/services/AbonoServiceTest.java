@@ -54,7 +54,7 @@ class AbonoServiceTest {
         usuarioRepo = mock(UsuarioRepository.class);
         itemRepo = mock(ItemTiendaRepository.class);
         abonoRepo = mock(AbonoUsuarioRepository.class);
-        PlantasService plantas = new PlantasService(plantaRepo, null, null, null, null, null, null, null, new com.fasterxml.jackson.databind.ObjectMapper());
+        PlantasService plantas = new PlantasService(plantaRepo, null, null, null, null, null, null, null, new com.fasterxml.jackson.databind.ObjectMapper(), null);
         service = new AbonoService(plantaRepo, itemRepo, usuarioRepo, plantas, abonoRepo);
 
         planta = new PlantaUsuario();

@@ -64,7 +64,7 @@ public class ColeccionService {
             var cuidados = c.getIdCatalogo() != null
                     ? catalogoService.cuidados(c.getIdCatalogo())
                     : List.<com.plantia.dto.CuidadoSeccionDto>of();
-            return new ColeccionDetalleDto(map(c), cuidados);
+            return new ColeccionDetalleDto(map(c), cuidados, aparienciaDe(c));
         });
     }
 
@@ -98,6 +98,29 @@ public class ColeccionService {
         c.setUltimaVez(ahora);
         coleccionRepo.save(c);
         return map(c);
+    }
+
+    /**
+     * Guarda la especie en la coleccion con ese escaneo solo si aun no estaba. Al digitalizar desde la coleccion (sin
+     * escaneo nuevo) no se cuenta como otra vista.
+     */
+    @Transactional
+    public void agregarSiFalta(Integer userId, Integer idCatalogo, EscaneoHistorial escaneo) {
+        coleccionRepo.bloquearUsuario(userId);
+        if (coleccionRepo.findByIdUsuarioAndIdCatalogo(userId, idCatalogo).isEmpty()) {
+            agregar(userId, idCatalogo, escaneo);
+        }
+    }
+
+    /** Apariencia del escaneo guardado; si no la tiene, la del escaneo mas reciente de esa especie. */
+    private java.util.Map<String, Object> aparienciaDe(ColeccionUsuario c) {
+        java.util.Map<String, Object> ap = c.getIdEscaneo() == null ? null
+                : escaneoRepo.findById(c.getIdEscaneo()).map(e -> com.plantia.util.AparienciaUtil.deJson(e.getApariencia())).orElse(null);
+        if (ap == null && c.getIdCatalogo() != null) {
+            ap = escaneoRepo.findFirstByIdUsuarioAndIdCatalogoOrderByFechaEscaneoDesc(c.getIdUsuario(), c.getIdCatalogo())
+                    .map(e -> com.plantia.util.AparienciaUtil.deJson(e.getApariencia())).orElse(null);
+        }
+        return ap;
     }
 
     /** La foto guardada; si la planta se guardo sin ella, la del escaneo mas reciente de esa especie. */
