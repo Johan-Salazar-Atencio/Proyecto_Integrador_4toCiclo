@@ -23,13 +23,51 @@
 
 /* Guia de cuidados: todo a la vista, en tarjetas (dos columnas en pantallas anchas) */
 .ficha-guia { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.ficha-cuidado { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
-.ficha-cuidado header { display: flex; align-items: center; gap: 12px; }
-.ficha-cuidado header div { display: flex; flex-direction: column; min-width: 0; }
-.ficha-cuidado header small { color: var(--texto-suave); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.ficha-cuidado header b { font-size: 1rem; line-height: 1.25; }
-.ficha-cuidado-icono { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border-radius: 14px; font-size: 1.3rem; }
-.ficha-cuidado p { margin: 0; color: var(--texto-suave); font-size: 0.92rem; line-height: 1.5; }
+/* Tarjeta de cuidado interactiva: se eleva, su icono pixel se anima, se voltea y se marca como hecha */
+.cuidado { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; perspective: 900px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.cuidado:hover, .cuidado:focus-within { transform: translateY(-3px); box-shadow: 0 10px 24px rgb(16 35 26 / 12%); }
+.cuidado.hecha { border-color: color-mix(in srgb, var(--primario) 55%, var(--linea)); }
+.cuidado-giro { display: grid; flex: 1; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(.3, 1.3, .5, 1); cursor: pointer; border-radius: 14px; outline: none; }
+.cuidado-giro:focus-visible { box-shadow: 0 0 0 3px var(--primario); }
+.volteada .cuidado-giro { transform: rotateY(180deg); }
+.cuidado-cara { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 8px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.cuidado-reverso { transform: rotateY(180deg); }
+.cuidado header { display: flex; align-items: center; gap: 12px; }
+.cuidado header div { display: flex; flex-direction: column; min-width: 0; }
+.cuidado small { color: var(--texto-suave); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.cuidado header b { font-size: 1rem; line-height: 1.25; }
+.cuidado-icono { display: grid; place-items: center; flex-shrink: 0; width: 56px; height: 56px; border-radius: 16px; }
+.cuidado-icono canvas { image-rendering: pixelated; }
+.cuidado-frente p { margin: 0; color: var(--texto-suave); font-size: 0.92rem; line-height: 1.5; }
+.cuidado-reverso header { justify-content: space-between; }
+.cuidado-dato { padding: 4px 12px; border-radius: 999px; background: var(--lima); color: #10231a; font-weight: 800; font-size: 0.9rem; }
+.cuidado-reverso ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; line-height: 1.45; }
+.cuidado-reverso li::marker { color: var(--primario); font-weight: 800; }
+.cuidado-pista { margin-top: auto; align-self: flex-end; color: var(--primario); font-size: 0.78rem; font-weight: 800; }
+.cuidado-hecho { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 7px 14px 7px 8px; border: 1px solid var(--linea);
+  border-radius: 999px; background: var(--superficie-2); color: var(--texto); font: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+.cuidado-hecho:focus-visible { outline: 3px solid var(--primario); outline-offset: 2px; }
+.cuidado-check { display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--primario); border-radius: 6px; font-size: 0.8rem; }
+.hecha .cuidado-hecho { border-color: var(--primario); background: color-mix(in srgb, var(--primario) 14%, var(--superficie)); }
+.hecha .cuidado-check { background: var(--primario); color: var(--sobre-primario, #fff); }
+.celebra .cuidado-check { animation: cuidado-salto 0.5s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes cuidado-salto { 0% { transform: scale(0.4); } 100% { transform: scale(1); } }
+/* Chispas pixel al marcar como hecho */
+.cuidado-chispas { position: absolute; left: 30px; bottom: 26px; pointer-events: none; }
+.cuidado-chispas i { position: absolute; width: 5px; height: 5px; background: var(--lima); animation: cuidado-chispa 0.8s ease-out forwards; }
+.cuidado-chispas i:nth-child(even) { background: #ffd866; }
+.cuidado-chispas i:nth-child(1) { --dx: -26px; --dy: -22px; } .cuidado-chispas i:nth-child(2) { --dx: 0; --dy: -34px; }
+.cuidado-chispas i:nth-child(3) { --dx: 26px; --dy: -24px; } .cuidado-chispas i:nth-child(4) { --dx: 38px; --dy: -2px; }
+.cuidado-chispas i:nth-child(5) { --dx: -36px; --dy: 0; } .cuidado-chispas i:nth-child(6) { --dx: 18px; --dy: 16px; }
+.cuidado-chispas i:nth-child(7) { --dx: -18px; --dy: 16px; } .cuidado-chispas i:nth-child(8) { --dx: 48px; --dy: -30px; }
+@keyframes cuidado-chispa { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cuidado, .cuidado-giro { transition: none; }
+  .cuidado:hover, .cuidado:focus-within { transform: none; }
+  .celebra .cuidado-check, .cuidado-chispas i { animation: none; }
+  .cuidado-chispas { display: none; }
+}
 
 .ficha-diagnostico { display: flex; flex-direction: column; gap: 8px; background: var(--ambar-claro); }
 .ficha-diagnostico h2 { font-size: 1.05rem; }

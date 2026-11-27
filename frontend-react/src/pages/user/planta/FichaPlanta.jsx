@@ -8,12 +8,12 @@ import { urlImagen } from '../../../services/home'
 import { digitalizarPlanta, listarPlantasDigitales } from '../../../services/jardin'
 import { avisoAntes, avisoDespues, plantaDeLaEspecie } from './yaEnJardin'
 import RevelacionEscaneo from './RevelacionEscaneo'
+import TarjetaCuidado from './TarjetaCuidado'
 import { pausarCelebraciones } from '../../../services/avisoLogros'
 import { estiloDe, etiquetaPrecision, identificacionFallida, tarjetasCuidado, textoDiagnostico } from './mapeo'
 import './ficha.css'
 
 const LARGO_DIAGNOSTICO = 180
-const LARGO_CUIDADO = 170 // a partir de aqui el texto de un cuidado se recorta con "Leer mas"
 
 // Contenido de la ficha de una planta (ScanResultDto). Se usa para un escaneo nuevo y para
 // una planta de la coleccion; en ese caso `mostrarGuardar` es false porque ya esta guardada.
@@ -136,7 +136,9 @@ export default function FichaPlanta({ resultado, mostrarGuardar = true, mostrarA
             <section className="aparece" style={{ animationDelay: '0.08s' }}>
               <h2 className="seccion-titulo">Cómo cuidarla</h2>
               <div className="ficha-guia">
-                {cuidados.map((c) => <TarjetaCuidado key={c.id || c.tipo} cuidado={c} />)}
+                {cuidados.map((c) => (
+                  <TarjetaCuidado key={c.id || c.tipo} cuidado={c} idCatalogo={resultado.idCatalogo} conTarea={mostrarAcciones && Boolean(resultado.idCatalogo)} />
+                ))}
               </div>
             </section>
           )}
@@ -173,26 +175,5 @@ export default function FichaPlanta({ resultado, mostrarGuardar = true, mostrarA
         </>
       )}
     </div>
-  )
-}
-
-// Un cuidado a la vista (sin acordeon): icono, tipo, el titulo corto y el consejo; los textos largos se recortan
-function TarjetaCuidado({ cuidado }) {
-  const [abierto, setAbierto] = useState(false)
-  const estilo = estiloDe(cuidado.tipo)
-  const texto = cuidado.contenido?.trim() || ''
-  const largo = texto.length > LARGO_CUIDADO
-  return (
-    <article className="ficha-cuidado tarjeta">
-      <header>
-        <span className="ficha-cuidado-icono" style={{ background: estilo.fondo }} aria-hidden="true">{estilo.icono}</span>
-        <div>
-          <small>{estilo.texto}</small>
-          <b>{cuidado.titulo && cuidado.titulo !== estilo.texto ? cuidado.titulo : estilo.texto}</b>
-        </div>
-      </header>
-      <p className={largo && !abierto ? 'ficha-recortado' : ''}>{texto}</p>
-      {largo && <button className="ficha-leer" onClick={() => setAbierto(!abierto)}>{abierto ? 'Leer menos' : 'Leer más…'}</button>}
-    </article>
   )
 }
