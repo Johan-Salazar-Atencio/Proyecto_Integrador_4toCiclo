@@ -59,7 +59,9 @@ class RemoteCollectionRepository(
                     confianza = null,
                     imagenUrl = normalizarUrlLocal(item.fotoUrl),
                     nuevoEnColeccion = false,
-                    cuidados = detalle.cuidados
+                    cuidados = detalle.cuidados,
+                    apariencia = detalle.apariencia,
+                    esToxicaMascotas = item.esToxicaMascotas
                 )
             )
         } catch (e: Exception) {

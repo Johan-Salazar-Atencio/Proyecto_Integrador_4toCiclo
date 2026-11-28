@@ -1,60 +1,27 @@
 package com.plantia.ui.detail
 
-import com.plantia.ui.theme.DividerColor
-
 import androidx.compose.foundation.BorderStroke
-
-import androidx.compose.runtime.ReadOnlyComposable
-
-import com.plantia.ui.theme.SobrePrimario
-
-import com.plantia.ui.theme.Peligro
-
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Grass
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,312 +34,217 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.plantia.data.model.Cuidado
-import com.plantia.data.remote.dto.CuidadoSeccionDto
+import com.plantia.data.mapper.toDomain
+import com.plantia.data.model.Apariencia
 import com.plantia.data.remote.dto.ScanResultDto
-import com.plantia.ui.theme.AmberAlert
+import com.plantia.ui.escena.PlantaPixel
+import com.plantia.ui.escena.tamanoPixelArt
 import com.plantia.ui.theme.AmberLight
-import com.plantia.ui.theme.BackgroundLight
-import com.plantia.ui.theme.BlueInfo
-import com.plantia.ui.theme.BlueLight
-import com.plantia.ui.theme.GreenDark
+import com.plantia.ui.theme.DividerColor
 import com.plantia.ui.theme.GreenLight
-import com.plantia.ui.theme.GreenPrimary
+import com.plantia.ui.theme.Primario
 import com.plantia.ui.theme.RojoClaro
+import com.plantia.ui.theme.SobrePrimario
+import com.plantia.ui.theme.SuperficieElevada
 import com.plantia.ui.theme.SurfaceWhite
 import com.plantia.ui.theme.TextPrimary
 import com.plantia.ui.theme.TextSecondary
+import com.plantia.ui.theme.Tinte
 
-private val RojoCalor: Color @Composable @ReadOnlyComposable get() = Peligro
-private val RojoCalorLight: Color
-    @Composable get() = RojoClaro
+// Ficha de una planta, igual que FichaPlanta.jsx de la web: la foto junto a su gemela pixel, el nombre con sus
+// etiquetas, "Como cuidarla" con tarjetas interactivas, el diagnostico (solo si hay algo) y las acciones al final.
 
-private data class EstiloCuidado(val icono: ImageVector, val color: Color, val fondo: Color)
+private const val LARGO_DIAGNOSTICO = 180
 
+/** Fondo de la escena de la gemela pixel (el mismo degradado que .ficha-gemela de la web). */
+internal val FondoGemela = Brush.radialGradient(
+    0f to Color(0xFF2F5B3F), 0.6f to Color(0xFF183326), 1f to Color(0xFF10241A)
+)
+
+/** La gemela pixel adulta (etapa 5, con su maceta), a escala entera y centrada en el hueco. */
 @Composable
-private fun estiloDe(tipo: String?): EstiloCuidado = when (tipo?.uppercase()) {
-    "RIEGO" -> EstiloCuidado(Icons.Filled.WaterDrop, BlueInfo, BlueLight)
-    "LUZ" -> EstiloCuidado(Icons.Filled.WbSunny, AmberAlert, AmberLight)
-    "TEMPERATURA" -> EstiloCuidado(Icons.Filled.Thermostat, RojoCalor, RojoCalorLight)
-    "SUSTRATO" -> EstiloCuidado(Icons.Filled.Grass, GreenDark, GreenLight)
-    "PODA" -> EstiloCuidado(Icons.Filled.ContentCut, GreenDark, GreenLight)
-    "ABONO" -> EstiloCuidado(Icons.Filled.Eco, GreenDark, GreenLight)
-    else -> EstiloCuidado(Icons.Filled.Info, TextSecondary, BackgroundLight)
+internal fun GemelaPixel(apariencia: Apariencia?, descripcion: String, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val tamano = tamanoPixelArt(64, 64, maxWidth, maxHeight)
+        PlantaPixel(
+            apariencia = apariencia,
+            diasCuidados = 1,
+            diasTotales = 1, // avance completo: la planta adulta
+            marchita = false,
+            descripcion = descripcion,
+            modifier = Modifier.size(tamano.width, tamano.height),
+            enEstante = true
+        )
+    }
 }
 
-private fun etiquetaTipo(tipo: String?): String = when (tipo?.uppercase()) {
-    "RIEGO" -> "Riego"
-    "LUZ" -> "Luz solar"
-    "TEMPERATURA" -> "Clima"
-    "SUSTRATO" -> "Sustrato"
-    "PODA" -> "Poda"
-    "ABONO" -> "Abono"
-    else -> "Cuidado"
+/** Pildora oscura sobre la foto o la gemela ("Tu foto", "Su gemela pixel"). */
+@Composable
+private fun Pie(texto: String, modifier: Modifier) {
+    Text(
+        texto,
+        modifier = modifier
+            .padding(10.dp)
+            .clip(CircleShape)
+            .background(Color(0xB30C1712))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        color = Color(0xFFF1F7F2),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold
+    )
 }
 
-/** Tarjeta superior: foto con la precision de la IA y, debajo, nombre y especie. */
+/** Cabecera: la foto real y su gemela pixel lado a lado (una sola si no hay gemela), y el nombre con etiquetas. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Cabecera(resultado: ScanResultDto, fallida: Boolean) {
+    val apariencia = remember(resultado.apariencia) { resultado.apariencia?.toDomain() }
+    val conGemela = apariencia != null && !fallida
+    val precision = resultado.etiquetaPrecision()
+    val toxica = resultado.esToxica()
+    val sinProblemas = resultado.textoDiagnostico() == null
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
         border = BorderStroke(1.dp, DividerColor)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(4f / 3f)
-                .background(GreenLight),
-            contentAlignment = Alignment.Center
-        ) {
-            if (resultado.imagenUrl.isNullOrBlank()) {
-                Icon(
-                    Icons.Filled.Eco,
-                    contentDescription = null,
-                    tint = GreenPrimary,
-                    modifier = Modifier.size(64.dp)
-                )
-            } else {
-                AsyncImage(
-                    model = resultado.imagenUrl,
-                    contentDescription = resultado.nombreComun,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            if (!fallida) {
-                resultado.etiquetaPrecision()?.let { etiqueta ->
+        Column(Modifier.padding(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .aspectRatio(if (conGemela) 1f else 16f / 9f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Tinte),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (resultado.imagenUrl.isNullOrBlank()) {
+                        Text("🪴", fontSize = 56.sp)
+                    } else {
+                        AsyncImage(
+                            model = resultado.imagenUrl,
+                            contentDescription = resultado.nombreComun ?: "Planta",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Pie("Tu foto", Modifier.align(Alignment.BottomStart))
+                    }
+                }
+                if (conGemela) {
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
-                            )
-                            .padding(12.dp)
+                        Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(FondoGemela)
                     ) {
-                        EtiquetaPrecision(etiqueta)
+                        GemelaPixel(apariencia, "Gemela pixel de ${resultado.nombreComun}", Modifier.fillMaxSize())
+                        Pie("Su gemela pixel", Modifier.align(Alignment.BottomStart))
+                    }
+                }
+            }
+            Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
+                Text(
+                    if (fallida) "Planta no identificada" else resultado.nombreComun.orEmpty(),
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                if (!fallida) {
+                    resultado.nombreCientifico?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            modifier = Modifier.padding(top = 4.dp),
+                            fontSize = 15.sp,
+                            fontStyle = FontStyle.Italic,
+                            color = TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (precision != null || toxica || sinProblemas) {
+                        FlowRow(
+                            modifier = Modifier.padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            precision?.let { EtiquetaFicha("🎯 $it", SuperficieElevada, TextPrimary) }
+                            if (toxica) EtiquetaFicha("⚠️ Tóxica para mascotas", AmberLight, Color(0xFF92400E))
+                            if (sinProblemas) EtiquetaFicha("✅ Sin problemas detectados", GreenLight, TextPrimary)
+                        }
                     }
                 }
             }
         }
-
-        if (!fallida) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = resultado.nombreComun.orEmpty(),
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                resultado.nombreCientifico?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        fontSize = 15.sp,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                        color = TextSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (resultado.nuevoEnColeccion) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Nueva en tu colección",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = GreenDark,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(GreenLight)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        }
     }
 }
 
 @Composable
-private fun EtiquetaPrecision(texto: String) {
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(GreenPrimary)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(Icons.Filled.Verified, contentDescription = null, tint = SobrePrimario, modifier = Modifier.size(16.dp))
-        Text(texto, color = SobrePrimario, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
+private fun EtiquetaFicha(texto: String, fondo: Color, color: Color) {
+    Text(
+        texto,
+        modifier = Modifier.clip(CircleShape).background(fondo).padding(horizontal = 10.dp, vertical = 4.dp),
+        color = color,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold
+    )
 }
 
+/** Guia de cuidados y diagnostico; con la identificacion fallida, el aviso para reintentar. */
 @Composable
-internal fun Informacion(resultado: ScanResultDto, fallida: Boolean) {
+internal fun Informacion(resultado: ScanResultDto, fallida: Boolean, onReintentar: () -> Unit = {}) {
     if (fallida) {
-        FalloIdentificacion()
+        FalloIdentificacion(onReintentar)
         return
     }
     val tarjetas = resultado.tarjetasCuidado()
     if (tarjetas.isNotEmpty()) {
-        ResumenRapido(tarjetas.take(3))
-        Text("Guía de cuidados", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        ListaCuidados(tarjetas)
-    }
-    DiagnosticoBotanico(resultado.textoDiagnostico())
-}
-
-/** Vista de un vistazo: el `titulo` corto de los 3 cuidados principales. */
-@Composable
-private fun ResumenRapido(items: List<CuidadoSeccionDto>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        items.forEach { cuidado ->
-            val estilo = estiloDe(cuidado.tipo)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(estilo.fondo)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(estilo.icono, contentDescription = null, tint = estilo.color, modifier = Modifier.size(22.dp))
-                Text(etiquetaTipo(cuidado.tipo), fontSize = 11.sp, color = TextSecondary)
-                Text(
-                    text = cuidado.titulo.orEmpty().ifBlank { etiquetaTipo(cuidado.tipo) },
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Cómo cuidarla", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            tarjetas.forEach { c ->
+                TarjetaCuidado(c, idCatalogo = resultado.idCatalogo, conTarea = resultado.idCatalogo != null)
             }
         }
     }
-}
-
-/** Lista vertical de cuidados; cada fila se expande al tocarla para leer el detalle completo. */
-@Composable
-private fun ListaCuidados(items: List<CuidadoSeccionDto>) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { ItemCuidado(it) }
-    }
+    resultado.textoDiagnostico()?.let { DiagnosticoBotanico(it) }
 }
 
 @Composable
-private fun ItemCuidado(cuidado: CuidadoSeccionDto) {
-    val estilo = estiloDe(cuidado.tipo)
-    var expandido by remember(cuidado.id) { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expandido = !expandido },
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        border = BorderStroke(1.dp, DividerColor)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(estilo.fondo),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(estilo.icono, contentDescription = cuidado.tipo, tint = estilo.color, modifier = Modifier.size(22.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(etiquetaTipo(cuidado.tipo), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                    cuidado.titulo?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, fontSize = 12.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Icon(
-                    if (expandido) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = if (expandido) "Contraer" else "Expandir",
-                    tint = TextSecondary
-                )
-            }
-            Text(
-                text = cuidado.contenido.orEmpty(),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = TextSecondary,
-                maxLines = if (expandido) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun DiagnosticoBotanico(texto: String?) {
-    val hayProblemas = texto != null
+private fun DiagnosticoBotanico(texto: String) {
     var expandido by remember(texto) { mutableStateOf(false) }
-    val largo = (texto?.length ?: 0) > 160
+    val largo = texto.length > LARGO_DIAGNOSTICO
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = if (hayProblemas) AmberLight else GreenLight),
+        colors = CardDefaults.cardColors(containerColor = AmberLight),
         border = BorderStroke(1.dp, DividerColor)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(
-                    if (hayProblemas) Icons.Filled.Warning else Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = if (hayProblemas) AmberAlert else GreenPrimary
-                )
-                Text("Diagnóstico Botánico IA", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-            }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("🩺 Diagnóstico botánico", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             Text(
-                text = texto ?: "No se detectaron problemas.",
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = TextPrimary,
-                maxLines = if (expandido || !largo) Int.MAX_VALUE else 3,
+                texto,
+                fontSize = 14.5.sp,
+                lineHeight = 22.sp,
+                color = TextSecondary,
+                maxLines = if (expandido || !largo) Int.MAX_VALUE else 4,
                 overflow = TextOverflow.Ellipsis
             )
             if (largo) {
                 Text(
-                    text = if (expandido) "Leer menos" else "Leer más…",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = GreenDark,
+                    if (expandido) "Leer menos" else "Leer más…",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Primario,
                     modifier = Modifier.clickable { expandido = !expandido }
                 )
             }
@@ -381,133 +253,84 @@ private fun DiagnosticoBotanico(texto: String?) {
 }
 
 @Composable
-private fun FalloIdentificacion() {
+private fun FalloIdentificacion(onReintentar: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = RojoCalorLight),
+        colors = CardDefaults.cardColors(containerColor = RojoClaro),
         border = BorderStroke(1.dp, DividerColor)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = RojoCalor, modifier = Modifier.size(40.dp))
-            Text("Fallo en la identificación", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("⚠️", fontSize = 38.sp)
+            Text("Fallo en la identificación", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             Text(
                 "No pudimos reconocer la planta. Intenta de nuevo con una foto más clara y bien iluminada.",
-                fontSize = 14.sp,
+                fontSize = 14.5.sp,
                 color = TextSecondary,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
+            BotonFicha("Volver a escanear", onReintentar, Modifier.padding(top = 8.dp))
         }
     }
 }
 
-/** Con la identificacion fallida no hay nada que guardar ni digitalizar: solo reintentar. */
+/** Boton principal de la ficha (verde, 18 dp de radio, como .ficha .boton-principal). */
 @Composable
-internal fun BarraReintento(onReintentar: () -> Unit) {
-    Surface(color = SurfaceWhite, border = BorderStroke(1.dp, DividerColor)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Button(
-                onClick = onReintentar,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = SobrePrimario)
-            ) {
-                Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Volver a escanear")
-            }
-        }
-    }
+internal fun BotonFicha(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Primario, contentColor = SobrePrimario),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
+    ) { Text(texto, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
 }
 
+/**
+ * Acciones al final de la ficha: adoptar en el jardin, solo guardar y cancelar (las dos ultimas, solo para un
+ * escaneo nuevo). Si la especie ya esta en el jardin, el boton lo dice y un aviso explica que no se reinicia.
+ */
 @Composable
-internal fun BarraAcciones(
-    puedeGuardar: Boolean,
+internal fun AccionesFicha(
     mostrarGuardar: Boolean,
     onDigitalize: () -> Unit,
     onSave: () -> Unit,
+    onCancelar: () -> Unit,
     avisoJardin: String? = null,
-    puedeDigitalizar: Boolean = true
+    puedeDigitalizar: Boolean = true,
+    ocupado: Boolean = false
 ) {
-    // Ya esta en el jardin: el boton lo dice y un aviso explica que no se reinicia (QA-04)
-    val textoDigitalizar = if (avisoJardin != null) "Ver en mi jardín" else "Digitalizar"
-    Surface(color = SurfaceWhite, border = BorderStroke(1.dp, DividerColor)) {
-        Column {
-            if (avisoJardin != null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    color = BackgroundLight,
-                    border = BorderStroke(1.dp, DividerColor)
-                ) {
-                    Text(
-                        avisoJardin,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        fontSize = 13.sp,
-                        color = TextPrimary
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Respeta barra de navegacion y recortes (notch) en los lados al rotar.
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BotonFicha(
+            if (avisoJardin != null) "🪴 Ver en mi jardín" else "🌱 Adoptar en mi jardín",
+            onDigitalize,
+            Modifier.fillMaxWidth(),
+            enabled = puedeDigitalizar && !ocupado
+        )
+        if (mostrarGuardar) {
+            BotonFicha(if (ocupado) "Guardando…" else "💾 Solo guardar", onSave, Modifier.fillMaxWidth(), enabled = !ocupado)
+            Button(
+                onClick = onCancelar,
+                enabled = !ocupado,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SuperficieElevada, contentColor = TextPrimary),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)
+            ) { Text("Cancelar", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+        }
+        if (avisoJardin != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = Tinte,
+                border = BorderStroke(1.dp, DividerColor)
             ) {
-                // Desde la coleccion la planta ya esta guardada: solo se ofrece Digitalizar, en verde.
-                if (!mostrarGuardar) {
-                    Button(
-                        onClick = onDigitalize,
-                        enabled = puedeDigitalizar,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = SobrePrimario)
-                    ) {
-                        Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(textoDigitalizar)
-                    }
-                    return@Row
-                }
-                OutlinedButton(
-                    onClick = onDigitalize,
-                    enabled = puedeDigitalizar,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GreenDark)
-                ) {
-                    Icon(Icons.Filled.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text(textoDigitalizar)
-                }
-                Button(
-                    onClick = onSave,
-                    enabled = puedeGuardar,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary, contentColor = SobrePrimario)
-                ) {
-                    Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(8.dp))
-                    Text("Guardar")
-                }
+                Text(avisoJardin, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontSize = 14.sp, color = TextPrimary)
             }
         }
     }

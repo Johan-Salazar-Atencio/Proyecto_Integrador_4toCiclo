@@ -13,7 +13,11 @@ data class ScanResultDto(
     /** false si la IA no reconocio una especie (QA-14); null en servidores viejos. */
     val identificado: Boolean? = null,
     /** XP y logros ganados con el escaneo; el servidor viejo no lo manda. */
-    val progreso: ProgresoDto? = null
+    val progreso: ProgresoDto? = null,
+    /** Rasgos para dibujar su gemela pixel (la misma planta del jardin); null si la IA no los dio. */
+    val apariencia: AparienciaDto? = null,
+    /** Lo marca el catalogo; en la coleccion llega en el item. */
+    val esToxicaMascotas: Boolean = false
 )
 
 data class CuidadoSeccionDto(

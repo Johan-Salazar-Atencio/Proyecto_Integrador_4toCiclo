@@ -43,6 +43,10 @@ class PlantDetailViewModel(
     var aviso: String? by mutableStateOf(null)
         private set
 
+    /** true mientras se guarda o digitaliza: los botones se desactivan para no repetir la accion. */
+    var ocupado: Boolean by mutableStateOf(false)
+        private set
+
     /** Planta de la misma especie que ya esta en el jardin (o el baul); null si no hay (QA-04). */
     var enJardin: PlantSummary? by mutableStateOf(null)
         private set
@@ -76,8 +80,14 @@ class PlantDetailViewModel(
     /** Guarda el escaneo en la coleccion; el backend ya lo registro, por eso se continua aunque falle. */
     fun guardar(alTerminar: () -> Unit) {
         val resultado = (uiState as? DetalleUiState.Listo)?.resultado ?: return
+        if (ocupado) return
+        ocupado = true
         viewModelScope.launch {
-            collection.agregar(resultado.idEscaneo)
+            try {
+                collection.agregar(resultado.idEscaneo)
+            } finally {
+                ocupado = false
+            }
             alTerminar()
         }
     }
@@ -85,8 +95,15 @@ class PlantDetailViewModel(
     /** Crea la planta en el jardin y, si el servidor lo confirma, avisa para abrirlo. */
     fun digitalizar(alTerminar: () -> Unit) {
         val resultado = (uiState as? DetalleUiState.Listo)?.resultado ?: return
+        if (ocupado) return
+        ocupado = true
         viewModelScope.launch {
-            when (val r = garden.digitalizar(resultado.idEscaneo, resultado.idCatalogo)) {
+            val r = try {
+                garden.digitalizar(resultado.idEscaneo, resultado.idCatalogo)
+            } finally {
+                ocupado = false
+            }
+            when (r) {
                 is PlantaResultado.Con -> alTerminar()
                 is PlantaResultado.Fallo -> aviso = "No se pudo digitalizar: ${r.mensaje}"
             }

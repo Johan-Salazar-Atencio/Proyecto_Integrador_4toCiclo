@@ -6,6 +6,9 @@ import com.plantia.ui.theme.FondoDegradado
 
 import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,14 +63,38 @@ fun PlantDetailScreen(
     when (val estado = viewModel.uiState) {
         // Sin escaneo en memoria (p. ej. Android cerro la app y la reabrio aqui) se vuelve atras.
         DetalleUiState.SinResultado -> LaunchedEffect(Unit) { onBack() }
-        is DetalleUiState.Listo -> PlantDetailContent(
-            resultado = estado.resultado,
-            onBack = onBack,
-            onDigitalize = { viewModel.digitalizar(onDigitalize) },
-            onSave = { viewModel.guardar(onSave) },
-            avisoJardin = PlantDetailViewModel.avisoYaEnJardin(viewModel.enJardin),
-            puedeDigitalizar = viewModel.enJardin?.enBaul != true
-        )
+        is DetalleUiState.Listo -> {
+            val resultado = estado.resultado
+            val avisoJardin = PlantDetailViewModel.avisoYaEnJardin(viewModel.enJardin)
+            val puedeDigitalizar = viewModel.enJardin?.enBaul != true
+            val digitalizar = { viewModel.digitalizar(onDigitalize) }
+            val guardar = { viewModel.guardar(onSave) }
+            // Escaneo recien hecho: primero la revelacion (foto -> gemela pixel); la ficha completa queda detras
+            var revelando by rememberSaveable(resultado.idEscaneo) { mutableStateOf(!resultado.identificacionFallida()) }
+            Box(Modifier.fillMaxSize()) {
+                PlantDetailContent(
+                    resultado = resultado,
+                    onBack = onBack,
+                    onDigitalize = digitalizar,
+                    onSave = guardar,
+                    avisoJardin = avisoJardin,
+                    puedeDigitalizar = puedeDigitalizar,
+                    ocupado = viewModel.ocupado
+                )
+                if (revelando) {
+                    RevelacionEscaneo(
+                        resultado = resultado,
+                        avisoJardin = avisoJardin,
+                        yaEnJardin = viewModel.enJardin != null,
+                        puedeDigitalizar = puedeDigitalizar,
+                        ocupado = viewModel.ocupado,
+                        onAdoptar = digitalizar,
+                        onGuardar = guardar,
+                        onCerrar = { revelando = false }
+                    )
+                }
+            }
+        }
         DetalleUiState.Cargando, is DetalleUiState.Fallo -> Unit
     }
 }
@@ -83,7 +110,8 @@ fun PlantDetailContent(
     mostrarGuardar: Boolean = true,
     /** Aviso de que la especie ya esta en el jardin (QA-04); null si no. */
     avisoJardin: String? = null,
-    puedeDigitalizar: Boolean = true
+    puedeDigitalizar: Boolean = true,
+    ocupado: Boolean = false
 ) {
     val fallida = resultado.identificacionFallida()
 
@@ -118,22 +146,22 @@ fun PlantDetailContent(
                     navigationIconContentColor = TextPrimary
                 )
             )
-        },
-        bottomBar = {
-            if (fallida) {
-                BarraReintento(onBack)
-            } else {
-                BarraAcciones(
-                    puedeGuardar = true,
+        }
+    ) { padding ->
+        // Las acciones van al final del contenido, como en la web
+        val acciones: @Composable () -> Unit = {
+            if (!fallida) {
+                AccionesFicha(
                     mostrarGuardar = mostrarGuardar,
                     onDigitalize = onDigitalize,
                     onSave = onSave,
+                    onCancelar = onBack,
                     avisoJardin = avisoJardin,
-                    puedeDigitalizar = puedeDigitalizar
+                    puedeDigitalizar = puedeDigitalizar,
+                    ocupado = ocupado
                 )
             }
         }
-    ) { padding ->
         if (apaisado) {
             // Landscape: foto/cabecera a la izquierda, informacion a la derecha.
             Row(
@@ -157,9 +185,10 @@ fun PlantDetailContent(
                         .weight(0.58f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    Informacion(resultado, fallida)
+                    Informacion(resultado, fallida, onReintentar = onBack)
+                    acciones()
                     Spacer(Modifier.height(4.dp))
                 }
             }
@@ -171,10 +200,11 @@ fun PlantDetailContent(
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Cabecera(resultado, fallida)
-                Informacion(resultado, fallida)
+                Informacion(resultado, fallida, onReintentar = onBack)
+                acciones()
                 Spacer(Modifier.height(4.dp))
             }
         }

@@ -26,6 +26,7 @@ import com.plantia.data.remote.dto.LogroNuevoDto
 import com.plantia.data.remote.dto.LogrosRespuestaDto
 import com.plantia.data.remote.dto.ProgresoDto
 import com.plantia.data.model.Apariencia
+import com.plantia.data.remote.dto.AparienciaDto
 import com.plantia.data.remote.dto.PlantSummaryDto
 import com.plantia.data.remote.dto.QuickAccessDto
 import com.plantia.data.remote.dto.RegionDto
@@ -98,6 +99,9 @@ fun WeatherAlertDto.toDomain(): WeatherAlert = WeatherAlert(
     endsInSeconds = endsInSeconds?.coerceAtLeast(0)
 )
 
+fun AparienciaDto.toDomain(): Apariencia =
+    Apariencia(forma, colorHoja, tieneFlor, colorFlor, tieneFruto, colorFruto)
+
 fun PlantSummaryDto.toDomain(): PlantSummary = PlantSummary(
     name = name,
     species = species,
@@ -109,9 +113,7 @@ fun PlantSummaryDto.toDomain(): PlantSummary = PlantSummary(
     id = id,
     activa = activa,
     refugiada = refugiada,
-    apariencia = apariencia?.let {
-        Apariencia(it.forma, it.colorHoja, it.tieneFlor, it.colorFlor, it.tieneFruto, it.colorFruto)
-    },
+    apariencia = apariencia?.toDomain(),
     diasCuidados = diasCuidados.coerceAtLeast(0),
     diasTotales = diasTotales.coerceAtLeast(0),
     fase = fase.orEmpty(),

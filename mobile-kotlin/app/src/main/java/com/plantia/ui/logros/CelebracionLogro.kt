@@ -90,6 +90,7 @@ import com.plantia.data.local.EstadoApp
 import com.plantia.data.logros.AvisosLogros
 import com.plantia.data.logros.Celebracion
 import com.plantia.data.logros.GestorLogros
+import com.plantia.data.logros.PausaLogros
 import com.plantia.data.model.LogroNuevo
 import com.plantia.data.model.Rareza
 import com.plantia.di.AppContainer
@@ -603,6 +604,16 @@ fun ResumenLogros(
  * Despues de la ultima celebracion pide (una sola vez) el permiso de notificaciones para avisar de los logros
  * que se desbloqueen con la app cerrada.
  */
+/** Pausa las celebraciones de logros mientras este composable este en pantalla (y [activo]). */
+@Composable
+fun PausarLogros(activo: Boolean = true) {
+    androidx.compose.runtime.DisposableEffect(activo) {
+        val motivo = Any()
+        if (activo) PausaLogros.pausar(motivo)
+        onDispose { PausaLogros.reanudar(motivo) }
+    }
+}
+
 @Composable
 fun HostCelebracionLogros(
     gestor: GestorLogros = AppContainer.celebracionLogros,
@@ -653,6 +664,10 @@ fun HostCelebracionLogros(
     LaunchedEffect(clave) { control.alEmpezar(clave) }
 
     val capaAviso: @Composable () -> Unit = { aviso?.let { CapaAvisoLogro(it, reducido, control) } }
+
+    // Escaneo o revelacion en pantalla: los logros esperan en la cola y salen al cerrarla (como en la web)
+    val pausada = PausaLogros.activos.collectAsState().value.isNotEmpty()
+    if (pausada) return
 
     when (val c = celebracion) {
         null -> capaAviso() // Sin medalla: el aviso queda sobre la app hasta su tiempo o un toque

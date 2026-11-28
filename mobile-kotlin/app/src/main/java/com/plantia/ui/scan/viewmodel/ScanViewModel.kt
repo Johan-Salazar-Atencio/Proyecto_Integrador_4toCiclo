@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.plantia.data.model.RecentScan
 import com.plantia.data.remote.dto.ScanResultDto
 import com.plantia.data.repository.ScanRepository
 import com.plantia.di.AppContainer
@@ -30,14 +29,6 @@ class ScanViewModel(private val scan: ScanRepository) : ViewModel() {
 
     private var trabajo: Job? = null
 
-    /** Escaneos recientes del usuario. */
-    var recientes: List<RecentScan> by mutableStateOf(emptyList())
-        private set
-
-    init {
-        cargarRecientes()
-    }
-
     /** Captura tomada -> se sube al backend y se espera la informacion de la planta. */
     fun escanear(foto: File) {
         if (!foto.exists() || foto.length() == 0L) {
@@ -49,8 +40,6 @@ class ScanViewModel(private val scan: ScanRepository) : ViewModel() {
         trabajo = viewModelScope.launch {
             try {
                 uiState = ScanUiState.Success(scan.escanear(foto))
-                // El historial ya incluye este escaneo: se refresca.
-                cargarRecientes()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -70,12 +59,6 @@ class ScanViewModel(private val scan: ScanRepository) : ViewModel() {
     fun fallar(mensaje: String) {
         if (uiState is ScanUiState.Loading) {
             uiState = ScanUiState.Error(mensaje)
-        }
-    }
-
-    fun cargarRecientes() {
-        viewModelScope.launch {
-            recientes = runCatching { scan.recientes() }.getOrDefault(emptyList())
         }
     }
 

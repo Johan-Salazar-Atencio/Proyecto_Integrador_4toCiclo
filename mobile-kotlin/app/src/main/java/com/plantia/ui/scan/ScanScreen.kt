@@ -311,6 +311,11 @@ fun ScanScreen(
         }
 
         val enProgreso = scanState is ScanUiState.Loading || scanState is ScanUiState.Success
+        // Los logros del escaneo esperan a su revelacion: se pausa desde que empieza a analizar hasta salir de
+        // aqui con exito (la ficha toma la pausa antes de que esta se suelte) o volver a la camara por un error
+        var exito by remember { mutableStateOf(false) }
+        if (scanState is ScanUiState.Success) exito = true
+        com.plantia.ui.logros.PausarLogros(enProgreso || exito)
         if (enProgreso) {
             ScanProgressOverlay(
                 foto = lastCapturedFile,

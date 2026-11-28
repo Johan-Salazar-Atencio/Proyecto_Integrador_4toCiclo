@@ -78,7 +78,8 @@ fun CollectionDetailScreen(
             onSave = {},
             mostrarGuardar = false,
             avisoJardin = PlantDetailViewModel.avisoYaEnJardin(viewModel.enJardin),
-            puedeDigitalizar = viewModel.enJardin?.enBaul != true
+            puedeDigitalizar = viewModel.enJardin?.enBaul != true,
+            ocupado = viewModel.ocupado
         )
     }
 }

@@ -43,3 +43,7 @@ internal fun ScanResultDto.etiquetaPrecision(): String? =
     confianza?.takeIf { it > 0.0 }?.let {
         "IA Identificado ${it.coerceIn(0.0, 100.0).roundToInt()}% Precisión"
     }
+
+/** Tóxica para mascotas: lo marca el catálogo o hay una sección TOXICIDAD con texto (igual que la web). */
+internal fun ScanResultDto.esToxica(): Boolean =
+    esToxicaMascotas || cuidados.orEmpty().any { it.tipo?.uppercase() == "TOXICIDAD" && !it.contenido.isNullOrBlank() }
