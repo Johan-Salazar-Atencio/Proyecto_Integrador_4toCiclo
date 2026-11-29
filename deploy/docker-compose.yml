@@ -1,0 +1,88 @@
+# Produccion de PlantIA en un servidor (Oracle Cloud Always Free u otro VPS).
+# Uso, desde esta carpeta:  cp .env.example .env  (y completarlo)  ->  docker compose up -d --build
+# Solo Caddy queda expuesto (80/443, HTTPS automatico). PostgreSQL, Spring y Django viven en la red interna.
+name: plantia
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: plantia
+      POSTGRES_USER: plantia
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plantia -d plantia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  spring:
+    build:
+      context: ..
+      dockerfile: backend-spring-boot/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/plantia?stringtype=unspecified
+      DB_USER: plantia
+      DB_PASSWORD: ${DB_PASSWORD}
+      IA_BASE_URL: http://django:8000
+      IA_CLAVE_INTERNA: ${IA_CLAVE_INTERNA:?Falta IA_CLAVE_INTERNA en .env}
+      STORAGE_PUBLIC_URL: https://${DOMINIO_API:?Falta DOMINIO_API en .env}/files
+      CORS_ORIGENES: ${CORS_ORIGENES:-*}
+    volumes:
+      - imagenes:/data/images
+
+  django:
+    build:
+      context: ..
+      dockerfile: backend-django/Dockerfile
+    restart: unless-stopped
+    # Arranca despues de Spring: Flyway (en Spring) crea las tablas; Django no tiene migraciones propias
+    depends_on:
+      - spring
+    environment:
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Falta DJANGO_SECRET_KEY en .env}
+      DJANGO_ALLOWED_HOSTS: django,localhost,${DOMINIO_API}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: plantia
+      DB_USER: plantia
+      DB_PASSWORD: ${DB_PASSWORD}
+      IA_CLAVE_INTERNA: ${IA_CLAVE_INTERNA}
+      IA_PROVIDER: ${IA_PROVIDER:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      SPRING_PUBLIC_URL: https://${DOMINIO_API}
+    volumes:
+      - imagenes:/data/images
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - spring
+      - django
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO_API: ${DOMINIO_API}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  imagenes:
+  caddy_data:
+  caddy_config:

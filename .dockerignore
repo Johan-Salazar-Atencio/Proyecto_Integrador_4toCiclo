@@ -1,0 +1,14 @@
+# Lo que NO entra en las imagenes Docker (se construyen desde la raiz del repo)
+**/.env
+**/*.log
+**/__pycache__
+**/node_modules
+.git
+.claude
+mobile-kotlin
+frontend-react
+respaldos
+backend-django/.venv
+backend-django/venv
+backend-spring-boot/target
+backend-spring-boot/storage

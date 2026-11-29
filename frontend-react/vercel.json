@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/:ruta*", "destination": "https://DOMINIO_API/api/:ruta*" },
+    { "source": "/files/:ruta*", "destination": "https://DOMINIO_API/files/:ruta*" },
+    { "source": "/django/:ruta*", "destination": "https://DOMINIO_API/django/:ruta*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

@@ -1,0 +1,24 @@
+# Unica puerta publica del servidor. Caddy saca el certificado HTTPS solo (Let's Encrypt).
+# Mismas rutas que el proxy de Vite en desarrollo:
+#   /api/*  y /files/*  -> Spring Boot
+#   /django/*           -> Django, quitando el prefijo /django
+{$DOMINIO_API} {
+	encode gzip
+
+	# "route" respeta el orden escrito: primero el bloqueo, luego Django, y lo demas a Spring
+	route {
+		request_body {
+			max_size 16MB
+		}
+
+		# El motor de IA y el admin de Django solo los usa Spring por la red interna
+		@privado path /django/api/ia/* /django/admin*
+		respond @privado 404
+
+		handle_path /django/* {
+			reverse_proxy django:8000
+		}
+
+		reverse_proxy spring:8080
+	}
+}
