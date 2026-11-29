@@ -1,0 +1,5 @@
+# Se ejecutan en Linux: siempre con saltos de linea LF aunque se editen en Windows
+*.sh text eol=lf
+Caddyfile text eol=lf
+*.yml text eol=lf
+.env.example text eol=lf

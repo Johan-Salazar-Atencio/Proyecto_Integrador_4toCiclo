@@ -25,6 +25,27 @@ La web en Vercel reenvía `/api`, `/files` y `/django` al servidor, igual que ha
    1. Entra en *Instancia → Subnet → Security List → Add Ingress Rules*.
    2. Pon Source `0.0.0.0/0`, protocolo TCP y puertos de destino `80,443`.
 
+## Atajo: pasos 2 y 3 con un solo script
+
+Conéctate por SSH (`ssh -i tu-clave.key ubuntu@IP`) y ejecuta:
+
+```bash
+sudo apt-get install -y git
+git clone -b rama-de-jose https://github.com/Johan-Salazar-Atencio/Proyecto_Integrador_4toCiclo.git plantia
+bash plantia/deploy/instalar.sh
+```
+
+El script hace todo esto por ti:
+
+- abre los puertos del cortafuegos;
+- instala Docker;
+- crea el `.env` con claves aleatorias y la dirección `IP-con-guiones.sslip.io`. Solo te pide la clave de Gemini, y lo que pegas no se ve en pantalla;
+- arranca todo y espera a que responda.
+
+Al terminar, te dice el dominio y el comando para crear el admin. Después sigue en el paso 4.
+
+Si prefieres hacerlo a mano, sigue los pasos 2 y 3.
+
 ## 2. Preparar el servidor
 
 Conéctate por SSH: `ssh -i tu-clave.key ubuntu@IP`.
