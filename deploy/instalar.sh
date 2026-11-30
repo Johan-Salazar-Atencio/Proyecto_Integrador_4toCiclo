@@ -6,10 +6,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-echo "== 1/4 Cortafuegos: abrir 80 y 443 (el Ubuntu de Oracle los bloquea) =="
+echo "== 1/4 Cortafuegos: abrir 80 y 443 (el Ubuntu de Oracle los bloquea; en otros VPS no estorba) =="
 for puerto in 80 443; do
+  # -I sin numero = al principio: vale aunque la tabla este vacia (Contabo, Hetzner...)
   sudo iptables -C INPUT -p tcp --dport "$puerto" -j ACCEPT 2>/dev/null \
-    || sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport "$puerto" -j ACCEPT
+    || sudo iptables -I INPUT -m state --state NEW -p tcp --dport "$puerto" -j ACCEPT
 done
 sudo netfilter-persistent save >/dev/null 2>&1 || true
 
