@@ -51,11 +51,14 @@ if (Test-Url 'http://127.0.0.1:8000/api/health') { Write-Host '  ya estaba encen
 
 Write-Host '== Spring Boot (8080) =='
 if (Test-Url 'http://127.0.0.1:8080/api/health') { Write-Host '  ya estaba encendido' } else {
-    $mvn = Get-ChildItem "$env:USERPROFILE\.m2\wrapper\dists" -Recurse -Filter mvn.cmd -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $mvn) { throw 'No encuentro Maven en ~/.m2/wrapper/dists' }
+    # Maven Wrapper del proyecto (descarga Maven solo la primera vez); si no, el de ~/.m2 o el del PATH
+    $mvn = Join-Path $raiz 'backend-spring-boot\mvnw.cmd'
+    if (-not (Test-Path $mvn)) { $mvn = Get-ChildItem "$env:USERPROFILE\.m2\wrapper\dists" -Recurse -Filter mvn.cmd -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object FullName }
+    if (-not $mvn) { $mvn = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source }
+    if (-not $mvn) { throw 'Falta Maven: usa backend-spring-boot\mvnw.cmd (viene en el repositorio)' }
     $env:DB_URL = 'jdbc:postgresql://127.0.0.1:5432/plantia?stringtype=unspecified'
     $env:IA_BASE_URL = 'http://127.0.0.1:8000'
-    Start-Oculto 'spring' $mvn.FullName '-q spring-boot:run "-Dspring-boot.run.jvmArguments=--enable-native-access=ALL-UNNAMED"' (Join-Path $raiz 'backend-spring-boot')
+    Start-Oculto 'spring' $mvn '-q spring-boot:run "-Dspring-boot.run.jvmArguments=--enable-native-access=ALL-UNNAMED"' (Join-Path $raiz 'backend-spring-boot')
 }
 
 Write-Host '== Web (5173) =='
@@ -82,7 +85,8 @@ if (-not (Test-Path $cf)) { throw 'Falta cloudflared:  winget install --id Cloud
 $logTunel = Join-Path $logs 'tunel.err.log'
 if (Test-Path $logTunel) { Remove-Item $logTunel }
 # La web (Vite) ya reenvia /api, /files y /django a Spring y Django: basta con publicar el 5173
-Start-Oculto 'tunel' $cf 'tunnel --no-autoupdate --url http://127.0.0.1:5173' $raiz
+# HTTP/2 (TCP 443) en vez de QUIC (UDP 7844): muchas redes de casa e institutos bloquean el UDP
+Start-Oculto 'tunel' $cf 'tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:5173' $raiz
 
 $url = $null
 for ($i = 0; $i -lt 40 -and -not $url; $i++) {
