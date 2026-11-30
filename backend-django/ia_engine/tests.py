@@ -107,6 +107,53 @@ class NormalizacionTests(SimpleTestCase):
         self.assertEqual(r["frecuenciaSolHoras"], 6)
 
 
+class EspeciePixelTests(SimpleTestCase):
+    """Las 16 especies con dibujo propio en el jardin se reconocen por el nombre cientifico o el comun."""
+
+    def test_reconoce_por_nombre_cientifico_con_variantes(self):
+        casos = {
+            "Cantua buxifolia": "cantuta", "Cinchona officinalis": "quina", "Puya raimondii": "puya",
+            "Masdevallia veitchiana": "wakanki", "Prosopis pallida": "huarango", "Jarava ichu": "ichu",
+            "Stipa ichu": "ichu", "Polylepis racemosa": "quenua", "Pouteria lucuma": "lucuma",
+            "Physalis peruviana": "aguaymanto", "Chenopodium quinoa": "quinua", "Phyllanthus niruri": "chancapiedra",
+            "Piper aduncum": "matico", "Schinus molle": "molle", "Dracaena trifasciata": "lengua_suegra",
+            "Sansevieria trifasciata": "lengua_suegra", "Aloe vera": "sabila", "Aloe barbadensis Miller": "sabila",
+            "Nephrolepis exaltata": "helecho_espada",
+        }
+        for cientifico, especie in casos.items():
+            self.assertEqual(base.especie_pixel(cientifico)[0], especie, cientifico)
+
+    def test_reconoce_por_nombre_comun_si_el_cientifico_no_coincide(self):
+        self.assertEqual(base.especie_pixel("Especie no identificada", "Sábila"), ("sabila", "roseta"))
+        self.assertEqual(base.especie_pixel("", "Queñua"), ("quenua", "arbol"))
+
+    def test_no_confunde_otras_plantas(self):
+        for cientifico, comun in [("Piper nigrum", "Pimienta"), ("Capsicum annuum", "Pimiento"), ("Aloe arborescens", "Aloe"),
+                                  ("Dracaena marginata", "Dracena"), ("Puyaxx", ""), ("Monstera deliciosa", "Costilla de Adán")]:
+            self.assertIsNone(base.especie_pixel(cientifico, comun), cientifico)
+
+    def test_la_apariencia_lleva_la_especie_y_su_forma(self):
+        r = base.normalizar_identificacion(
+            {"nombre_comun": "Lúcuma", "nombre_cientifico": "Pouteria lucuma",
+             "apariencia": {"forma": "arbusto", "color_hoja": "#336633", "tiene_fruto": True, "color_fruto": "#88aa33"}},
+            "{}",
+        )
+        self.assertEqual(r["apariencia"]["especie"], "lucuma")
+        self.assertEqual(r["apariencia"]["forma"], "arbol")
+        self.assertEqual(r["apariencia"]["colorHoja"], "#336633")
+
+    def test_sin_apariencia_de_la_ia_igual_dibuja_la_especie(self):
+        r = base.normalizar_identificacion({"nombre_comun": "Molle", "nombre_cientifico": "Schinus molle"}, "{}")
+        self.assertEqual(r["apariencia"]["especie"], "molle")
+
+    def test_otras_plantas_no_cambian(self):
+        r = base.normalizar_identificacion(
+            {"nombre_cientifico": "Rosa sp.", "apariencia": {"forma": "arbusto", "color_hoja": "#336633"}}, "{}"
+        )
+        self.assertNotIn("especie", r["apariencia"])
+        self.assertIsNone(base.normalizar_identificacion({"nombre_cientifico": "Rosa sp."}, "{}")["apariencia"])
+
+
 class MockProviderTests(SimpleTestCase):
     def test_identificar(self):
         r = MockProvider().identificar(b"bytes", "foto.jpg")

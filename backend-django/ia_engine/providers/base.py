@@ -231,13 +231,69 @@ def normalizar_apariencia(data) -> dict | None:
     }
 
 
+# Especies con dibujo propio en el jardin (plantaPixelSprites.js / MotorPlanta64.kt). Se reconocen por el
+# comienzo del nombre cientifico (genero o genero + especie) o por el nombre comun; la forma es la que
+# decide cuanto tarda en crecer (CrecimientoPlanta en Spring) y el dibujo si el cliente no conoce la especie.
+ESPECIES_PIXEL = (
+    ("cantuta", "arbusto", ("cantua",), ("cantuta", "kantu")),
+    ("quina", "arbol", ("cinchona",), ("quina", "cascarilla")),
+    ("puya", "roseta", ("puya raimondii", "puya"), ("puya de raimondi", "titanka")),
+    ("wakanki", "roseta", ("masdevallia",), ("wakanki", "waqanki")),
+    ("huarango", "arbol", ("prosopis",), ("huarango",)),
+    ("ichu", "helecho", ("jarava ichu", "stipa ichu", "jarava"), ("ichu",)),
+    ("quenua", "arbol", ("polylepis",), ("queñua", "quenua", "queuña")),
+    ("lucuma", "arbol", ("pouteria lucuma", "lucuma obovata"), ("lúcuma", "lucuma")),
+    ("aguaymanto", "arbusto", ("physalis peruviana",), ("aguaymanto", "uchuva")),
+    ("quinua", "arbusto", ("chenopodium quinoa",), ("quinua", "quinoa")),
+    ("chancapiedra", "helecho", ("phyllanthus niruri", "phyllanthus"), ("chancapiedra", "chanca piedra")),
+    ("matico", "arbusto", ("piper aduncum", "piper angustifolium"), ("matico",)),
+    ("molle", "arbol", ("schinus molle", "schinus"), ("molle",)),
+    ("lengua_suegra", "suculenta", ("dracaena trifasciata", "sansevieria"), ("lengua de suegra", "sansevieria")),
+    ("sabila", "roseta", ("aloe vera", "aloe barbadensis"), ("sábila", "sabila", "aloe vera")),
+    ("helecho_espada", "helecho", ("nephrolepis",), ("helecho espada", "helecho de boston", "helecho boston")),
+)
+
+
+def _sin_tildes(texto):
+    return (
+        str(texto or "").strip().lower()
+        .replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
+    )
+
+
+def especie_pixel(nombre_cientifico, nombre_comun=""):
+    """(especie, forma) si la planta tiene dibujo propio en el jardin; si no, None."""
+    cientifico = _sin_tildes(nombre_cientifico)
+    comun = _sin_tildes(nombre_comun)
+    for especie, forma, generos, comunes in ESPECIES_PIXEL:
+        if any(cientifico == g or cientifico.startswith(g + " ") for g in generos):
+            return especie, forma
+    for especie, forma, _generos, comunes in ESPECIES_PIXEL:
+        if comun and any(comun == _sin_tildes(c) or comun.startswith(_sin_tildes(c) + " ") for c in comunes):
+            return especie, forma
+    return None
+
+
+def _con_especie(apariencia, nombre_cientifico, nombre_comun):
+    encontrada = especie_pixel(nombre_cientifico, nombre_comun)
+    if not encontrada:
+        return apariencia
+    especie, forma = encontrada
+    base = dict(apariencia) if apariencia else {
+        "colorHoja": _COLOR_HOJA_DEFECTO, "tieneFlor": False, "colorFlor": None, "tieneFruto": False, "colorFruto": None,
+    }
+    base["forma"] = forma
+    base["especie"] = especie
+    return base
+
+
 def normalizar_identificacion(data, raw):
+    nombre_comun = data.get("nombre_comun") or data.get("nombreComun") or "Planta desconocida"
+    nombre_cientifico = data.get("nombre_cientifico") or data.get("nombreCientifico") or "Especie no identificada"
     return {
-        "apariencia": normalizar_apariencia(data),
-        "nombreComun": data.get("nombre_comun") or data.get("nombreComun") or "Planta desconocida",
-        "nombreCientifico": data.get("nombre_cientifico")
-        or data.get("nombreCientifico")
-        or "Especie no identificada",
+        "apariencia": _con_especie(normalizar_apariencia(data), nombre_cientifico, nombre_comun),
+        "nombreComun": nombre_comun,
+        "nombreCientifico": nombre_cientifico,
         "confianza": float(data.get("confianza") or 0),
         "cuidados": _normalizar_cuidados(data.get("cuidados")),
         "datosRaw": _datos_raw(raw),

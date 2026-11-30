@@ -45,7 +45,9 @@ object MotorPlanta64 {
         val tieneFlor: Boolean,
         val colorFlor: String?,
         val tieneFruto: Boolean,
-        val colorFruto: String?
+        val colorFruto: String?,
+        /** Especie con dibujo propio (ver ESPECIES); null = se dibuja segun la forma. */
+        val especie: String? = null
     )
 
     val APARIENCIA_DEFECTO = Ap("arbusto", "#4f9a52", false, null, true, "#d9473b")
@@ -67,7 +69,8 @@ object MotorPlanta64 {
             tieneFlor = a.tieneFlor == true,
             colorFlor = hex(a.colorFlor, null),
             tieneFruto = a.tieneFruto == true,
-            colorFruto = hex(a.colorFruto, null)
+            colorFruto = hex(a.colorFruto, null),
+            especie = a.especie?.takeIf { it in ESPECIES }
         )
     }
 
@@ -250,7 +253,8 @@ object MotorPlanta64 {
         var amp: Double,
         var aleteo: Double,
         val caida: Double,
-        val R: Rampas
+        val R: Rampas,
+        val estado: String? = null
     ) {
         fun rng() = azar.siguiente()
     }
@@ -333,7 +337,9 @@ object MotorPlanta64 {
         val rampa: Rampa? = null,
         val nervio: Boolean? = null,
         val nervioTono: Int? = null,
-        val marcado: Boolean = false
+        val marcado: Boolean = false,
+        /** Especies: bandas, manchas o bordes de otro color sobre el tono ya calculado (info, tono, borde, x, y, largo). */
+        val patron: ((InfoHoja, Int, Boolean, Int, Int, Double) -> IntArray?)? = null
     )
 
     private class InfoHoja(
@@ -426,7 +432,8 @@ object MotorPlanta64 {
                     else -> if (p.s > 0.6) 2 else 3
                 }
                 tono = max(if (p.hueco) 0 else 1, tono - o.capa)
-                pon(P.l, x, y, if (o.punta != null && p.t > 0.88) o.punta[tono] else R[tono])
+                val propio = o.patron?.invoke(p, tono, borde, x, y, L)
+                pon(P.l, x, y, propio ?: if (o.punta != null && p.t > 0.88) o.punta[tono] else R[tono])
             }
         }
         return doubleArrayOf(x1, y1)
@@ -942,6 +949,775 @@ object MotorPlanta64 {
         "palmera" to Forma(1.5, 8.0, EstiloMaceta("#5d6672")) { p, e, _ -> palmera(p, e) },
     )
 
+    // ---------------------------------------------------------------------------------------------- especies
+    // Plantas del Peru y de casa con dibujo propio (mismo codigo que la seccion "Especies" de plantaPixelSprites.js).
+    // El servidor agrega `especie` a la apariencia cuando reconoce el nombre cientifico.
+
+    private val SECADO = mapOf(MARCHITA to ("#b0803a" to 0.62), MUERTA to ("#6e6258" to 0.92))
+
+    /** Rampa de un color propio de la especie que tambien se seca cuando la planta se marchita o muere. */
+    private fun tinte(P: Pincel, color: String): Rampa {
+        val s = SECADO[P.estado]
+        return rampa(if (s != null) mezclar(color, s.first, s.second) else color)
+    }
+
+    /** La misma rampa corrida [n] tonos hacia la luz. */
+    private fun sube(R: Rampa, n: Int) = Rampa(Array(6) { R[min(5, it + n)] })
+
+    /** Pixel suelto que se mece con la planta. */
+    private fun pm(P: Pincel, x: Double, y: Double, c: IntArray) {
+        val m = mec(P, x, y)
+        pon(P.l, ri(m[0]), ri(m[1]), c)
+    }
+
+    /** Rama que se va curvando: sale mirando a [a0] grados y termina mirando a [a1]. Devuelve los nudos (x, y, angulo). */
+    private fun ramaArco(P: Pincel, x0: Double, y0: Double, a0: Double, a1: Double, len: Double, pasos: Int, o: OpCurva = OpCurva()): List<DoubleArray> {
+        val nudos = ArrayList<DoubleArray>()
+        var x = x0
+        var y = y0
+        for (i in 1..pasos) {
+            val a = a0 + ((a1 - a0) * (i - 0.5)) / pasos
+            val rad = (a * Math.PI) / 180
+            val nx = x + sin(rad) * (len / pasos)
+            val ny = y - cos(rad) * (len / pasos)
+            curva(P, x, y, (x + nx) / 2, (y + ny) / 2, nx, ny, o)
+            nudos.add(doubleArrayOf(nx, ny, a))
+            x = nx
+            y = ny
+        }
+        return nudos
+    }
+
+    /** Fronda pinnada: raquis curvo con foliolos a ambos lados que se achican hacia la punta. Devuelve (x, y, a, t). */
+    private fun fronda(
+        P: Pincel, x0: Double, y0: Double, a0: Double, a1: Double, len: Double,
+        pinna: Double = 3.4, ancho: Double = 1.4, angulo: Double = 68.0, capa: Int = 0, raquis: Rampa? = null,
+        rampa: Rampa? = null, pasosPedidos: Int? = null
+    ): List<DoubleArray> {
+        val R = rampa ?: P.R.hoja
+        val pasos = pasosPedidos ?: max(3, ri(len / 2))
+        val pts = ArrayList<DoubleArray>()
+        var x = x0
+        var y = y0
+        for (i in 1..pasos) {
+            val t = i.toDouble() / pasos
+            val a = a0 + (a1 - a0) * pow(t, 1.3)
+            val rad = (a * Math.PI) / 180
+            x += sin(rad) * (len / pasos)
+            y -= cos(rad) * (len / pasos)
+            pts.add(doubleArrayOf(x, y, a, t))
+        }
+        var px = x0
+        var py = y0
+        for (p in pts) {
+            curva(P, px, py, (px + p[0]) / 2, (py + p[1]) / 2, p[0], p[1], OpCurva(rampa = raquis, capa = capa))
+            px = p[0]
+            py = p[1]
+        }
+        for (p in pts) {
+            val t = p[3]
+            val l = pinna * (1 - 0.55 * pow(t, 1.6)) * (if (t < 0.15) 0.75 else 1.0)
+            for (lado in intArrayOf(-1, 1)) hoja(P, p[0], p[1], p[2] + lado * angulo, l, ancho, OpHoja(rampa = R, capa = capa, nervio = false, curva = 0.2))
+        }
+        hoja(P, x, y, a1, pinna * 0.7, ancho, OpHoja(rampa = R, capa = capa, nervio = false))
+        return pts
+    }
+
+    /** Masa de follaje (elipse sombreada) detras de las hojas sueltas. */
+    private fun elipse(P: Pincel, cx: Double, cy: Double, rx: Double, ry: Double, R: Rampa, capa: Int = 0) {
+        val m = mec(P, cx, cy)
+        val x0 = m[0]
+        val y0 = m[1]
+        fun dentro(x: Int, y: Int) = pow((x - x0) / rx, 2.0) + pow((y - y0) / ry, 2.0) <= 1
+        for (y in floor(y0 - ry).toInt()..ceil(y0 + ry).toInt()) {
+            for (x in floor(x0 - rx).toInt()..ceil(x0 + rx).toInt()) {
+                if (!dentro(x, y)) continue
+                val luz = -(((x - x0) / rx) * 0.6 + ((y - y0) / ry) * 0.75)
+                val tono = if (luz > 0.45) 4 else if (luz > 0.05) 3 else if (luz > -0.45) 2 else 1
+                pon(P.l, x, y, R[max(1, tono - capa)])
+            }
+        }
+    }
+
+    /** Panoja de granos o florcitas: conica, hacia arriba (hacia = -1) o colgando (1). */
+    private fun panoja(P: Pincel, x: Double, y: Double, alto: Int, ancho: Double, R: Rampa, hacia: Int = -1, ralo: Boolean = false) {
+        for (j in 0..alto) {
+            val t = j.toDouble() / alto
+            val w = ancho * pow(1 - t, 0.7) * min(1.0, t * 3 + 0.35)
+            val m = mec(P, x, y + hacia * j)
+            val fy = ri(m[1])
+            for (dx in -ceil(w).toInt()..ceil(w).toInt()) {
+                if (abs(dx) > w + 0.35) continue
+                val fx = ri(m[0]) + dx
+                val h = (((fx * 31 + fy * 17 + j * 7) % 11) + 11) % 11
+                if ((ralo && h % 3 != 0) || (abs(dx) >= w - 0.6 && h % 4 == 0)) continue
+                var tono = 3 + (if (dx < -w * 0.3) 1 else 0) - (if (dx > w * 0.35) 1 else 0) + (if (h == 0) 1 else 0) - (if (h == 5) 1 else 0)
+                if (t > 0.85) tono += 1
+                pon(P.l, fx, fy, R[max(1, min(5, tono))])
+            }
+        }
+    }
+
+    private fun d(vararg v: Number) = DoubleArray(v.size) { v[it].toDouble() }
+
+    // --- Cantuta: ramas arqueadas con trompetas colgantes
+    private fun trompeta(P: Pincel, x: Double, y: Double, abierta: Boolean, desfase: Double) {
+        val m = mec(P, x, y)
+        val X = ri(m[0])
+        val Y = ri(m[1])
+        val giro = ri(sin(fase(P) + desfase) * 0.9)
+        val R = if (abierta) P.R.flor else P.R.punta
+        pon(P.l, X, Y, P.R.hoja[2])
+        pon(P.l, X + 1, Y, P.R.hoja[1])
+        val largo = if (abierta) 6 else 4
+        for (i in 1..largo) {
+            val xx = X + (if (i > 3) giro else 0)
+            pon(P.l, xx, Y + i, R[if (i < 3) 4 else 3])
+            if (i >= 2) pon(P.l, xx + 1, Y + i, R[if (i < 3) 3 else 2])
+        }
+        if (abierta) {
+            val xx = X + giro
+            val yy = Y + largo + 1
+            pon(P.l, xx - 1, yy, R[3]); pon(P.l, xx, yy, R[5]); pon(P.l, xx + 1, yy, R[3]); pon(P.l, xx + 2, yy, R[2])
+            pon(P.l, xx - 1, yy + 1, R[2]); pon(P.l, xx, yy + 1, R[1]); pon(P.l, xx + 1, yy + 1, R[1]); pon(P.l, xx + 2, yy + 1, R[1])
+            pon(P.l, xx, yy + 2, P.R.centro[4])
+        }
+    }
+
+    private val TALLOS_CANTUTA = listOf(
+        emptyList(),
+        listOf(d(0, -6, -16, 10)),
+        listOf(d(0, -4, -22, 16), d(1, 12, 44, 12)),
+        listOf(d(-1, -8, -46, 22), d(1, 6, 44, 22), d(0, -2, -8, 26)),
+        listOf(d(-1, -8, -50, 24), d(1, 6, 48, 24), d(0, -2, -10, 29), d(-2, -22, -76, 17), d(2, 20, 74, 17)),
+    )
+
+    private fun cantuta(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#7b5b3b")
+        val tallos = TALLOS_CANTUTA[min(e, 4)]
+        val flores = ArrayList<DoubleArray>()
+        for (i in tallos.indices.reversed()) {
+            val (dx, a0, a1, len) = tallos[i].let { listOf(it[0], it[1], it[2], it[3]) }
+            val pasos = max(3, ri(len / 4))
+            val nudos = ramaArco(P, C + dx, S, a0, a1, len + (if (e == 5) 2 else 0), pasos, OpCurva(rampa = Rt, grosor = if (len > 18) 2 else 1))
+            nudos.forEachIndexed { j, n ->
+                val lado = if (j % 2 != 0) 1 else -1
+                val largo = 3.2 + min(e, 3) * 0.5
+                hoja(P, n[0], n[1], n[2] + lado * 62, largo, 1.6, OpHoja(nervio = false, capa = j % 2))
+                if (j >= pasos - 2) hoja(P, n[0], n[1], n[2] - lado * 48, largo * 0.9, 1.5, OpHoja(nervio = false))
+                if (j >= pasos - 2 && j < pasos - 1) flores.add(d(n[0], n[1] + 1, j))
+            }
+            val u = nudos.last()
+            hoja(P, u[0], u[1], u[2], 3.6, 1.6, OpHoja(rampa = P.R.brote, nervio = false))
+            flores.add(d(u[0], u[1] + 1, 9))
+        }
+        if (e >= 4 && !P.marchita) {
+            flores.take(if (e == 5) 9 else 5).forEachIndexed { i, f -> trompeta(P, f[0], f[1], e == 5, i * 1.7 + f[2]) }
+        }
+    }
+
+    // --- Quina: hojas grandes de nervio rojo y paniculas rosadas
+    private fun quina(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#8b4a33")
+        val Rn = tinte(P, "#b8433a")
+        val patron = { p: InfoHoja, tono: Int, borde: Boolean, _: Int, _: Int, _: Double ->
+            if (!borde && p.d < 0.6 && p.t > 0.05 && p.t < 0.8) Rn[min(4, tono)] else null
+        }
+        fun hq(x: Double, y: Double, a: Double, len: Double, ancho: Double, capa: Int = 0) =
+            hoja(P, x, y, a, len, ancho, OpHoja(capa = capa, curva = 0.1, nervio = false, patron = patron))
+        if (e == 1) {
+            curva(P, C, S, C, S - 4, C + 0.5, S - 8, OpCurva(rampa = Rt))
+            hq(C + 0.5, S - 8, -58.0, 7.0, 3.2)
+            hq(C + 0.5, S - 8, 54.0, 7.5, 3.3)
+            return
+        }
+        if (e == 2) {
+            curva(P, C, S, C - 1, S - 8, C + 0.5, S - 16, OpCurva(rampa = Rt, grosor = 2))
+            hq(C, S - 8, -72.0, 8.0, 3.4, 1)
+            hq(C, S - 9, 70.0, 8.0, 3.4, 1)
+            hq(C + 0.5, S - 16, -34.0, 8.0, 3.5)
+            hq(C + 0.5, S - 16, 32.0, 8.5, 3.6)
+            return
+        }
+        val alto = intArrayOf(0, 0, 0, 18, 21, 23)[e]
+        val cima = S - alto
+        val grupos = mutableListOf(d(C - 10, cima - 3), d(C + 11, cima - 4), d(C + 1, cima - 10))
+        if (e >= 4) grupos.addAll(listOf(d(C - 5, cima - 12), d(C + 7, cima - 12)))
+        for (g in grupos) for (a in intArrayOf(-140, -60, 60, 140)) hq(g[0], g[1], a + (P.rng() - 0.5) * 16, 7.0, 3.0, 1)
+        curva(P, C, cima + 6, C - 5, cima + 2, C - 10, cima - 3, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C + 1, cima + 4, C + 7, cima + 1, C + 11, cima - 4, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C + 1, cima + 2, C, cima - 4, C + 1, cima - 10, OpCurva(rampa = Rt, grosor = 2))
+        cilindro(P, C, S, C + 1, cima + 3, 2.4, 1.6, OpCilindro(rampa = Rt, tope = SUELO, anillos = true))
+        for (g in grupos) for (a in intArrayOf(-100, -30, 30, 100, 180)) hq(g[0], g[1], a + (P.rng() - 0.5) * 14, 7.5, 3.3)
+        if (e >= 4 && !P.marchita) {
+            val R = if (e == 5) P.R.flor else P.R.punta
+            for (g in grupos) panoja(P, g[0], g[1] - 6, if (e == 5) 6 else 3, if (e == 5) 3.0 else 1.6, R, ralo = e == 5)
+        }
+    }
+
+    // --- Puya de Raimondi: roseta de hojas con espinas y la espiga de flores mas alta
+    private fun puya(P: Pincel, e: Int) {
+        val s = doubleArrayOf(0.0, 0.45, 0.65, 0.85, 0.95, 1.0)[e]
+        val n = intArrayOf(0, 7, 11, 15, 17, 19)[e]
+        val espinas = OpHoja(perfil = "lanza", dientes = 1, curva = 0.04, nervio = false, marcado = true)
+        if (e >= 3) {
+            val Rs = tinte(P, "#9b7b4f")
+            for (lado in intArrayOf(-1, 1)) for (a in intArrayOf(108, 124)) hoja(P, C + lado * 2, S - 1, (lado * a).toDouble(), 13 * s, 1.8, espinas.copy(rampa = Rs, capa = 1))
+        }
+        if (e >= 4) {
+            val alta = e == 5
+            cilindro(
+                P, C, S - 6, C, if (alta) S - 44 else S - 27, if (alta) 3.4 else 2.6, if (alta) 1.9 else 2.0,
+                OpCilindro(rampa = tinte(P, "#8f9a58"), costillas = true, espinas = if (P.marchita) null else intArrayOf(239, 236, 206), tope = SUELO)
+            )
+            if (alta && !P.marchita) {
+                val F = P.R.flor
+                var y = SUELO - 42
+                while (y < SUELO - 10) {
+                    val r = 1.9 + (3.4 - 1.9) * ((y - (SUELO - 44)).toDouble() / 38)
+                    pm(P, C - r - 0.5, y.toDouble(), F[if (y % 2 != 0) 4 else 5])
+                    pm(P, C + r + 0.5, (y + 1).toDouble(), F[3])
+                    y += 3
+                }
+            }
+        }
+        class H(val a: Double, val largo: Double, val capa: Int)
+        val hojas = ArrayList<H>()
+        for (i in 0 until n) {
+            val a = -96 + (192 * (i + 0.5)) / n + (P.rng() - 0.5) * 6
+            hojas.add(H(a, (17 - (4 * abs(a)) / 96) * s + P.rng() * 1.5, i % 2))
+        }
+        for (capa in intArrayOf(1, 0)) {
+            for (f in hojas.filter { it.capa == capa }) hoja(P, C + f.a / 40, S - 2 * s, f.a, f.largo, 2.3 * s + 0.4, espinas.copy(capa = capa))
+        }
+    }
+
+    // --- Orquidea wakanki: hojas erguidas y flores naranjas de tres colas
+    private fun florWakanki(P: Pincel, x: Double, y: Double) {
+        val m = mec(P, x, y)
+        val X = ri(m[0])
+        val Y = ri(m[1])
+        val R = P.R.flor
+        val M = tinte(P, "#7a2152")
+        for (dx in -1..1) pon(P.l, X + dx, Y - 1, R[if (dx < 0) 5 else 4])
+        for (dx in -2..2) pon(P.l, X + dx, Y, R[if (dx == -1) 5 else if (dx == 2) 2 else 4])
+        for (dx in -2..2) pon(P.l, X + dx, Y + 1, R[if (dx < 0) 3 else 2])
+        for (dx in -1..1) pon(P.l, X + dx, Y + 2, R[2])
+        pon(P.l, X, Y, M[3]); pon(P.l, X + 1, Y + 1, M[2]); pon(P.l, X - 1, Y + 1, M[3]); pon(P.l, X, Y + 1, M[1])
+        val colas = listOf(listOf(0 to -2, 0 to -3, 0 to -4), listOf(-3 to 2, -4 to 3, -5 to 4), listOf(3 to 2, 4 to 3, 5 to 4))
+        for (cola in colas) cola.forEachIndexed { i, (dx, dy) -> pon(P.l, X + dx, Y + dy, if (i < 2) R[3 - i] else M[2]) }
+    }
+
+    private fun wakanki(P: Pincel, e: Int) {
+        val n = intArrayOf(0, 2, 3, 5, 6, 7)[e]
+        val s = doubleArrayOf(0.0, 0.5, 0.7, 0.9, 1.0, 1.0)[e]
+        for (i in 0 until n) {
+            val a = -26 + (52 * (i + 0.5)) / n + (P.rng() - 0.5) * 6
+            val largo = (14 + 5 * cos((a * Math.PI) / 90)) * s + P.rng()
+            hoja(P, C + a / 12, S, a, largo, 2.1 * s + 0.5, OpHoja(perfil = "lanza", curva = 0.14, capa = i % 2, nervio = false))
+        }
+        if (e >= 4 && !P.marchita) {
+            val tallos = if (e == 5) listOf(d(-1, -9, 28), d(1, 10, 31), d(0, 1, 34)) else listOf(d(-1, -7, 22), d(1, 8, 24))
+            for (t in tallos) {
+                val (dx, ex, ey) = Triple(t[0], t[1], t[2])
+                curva(P, C + dx, S - 2, C + dx * 3, S - ey * 0.7, C + ex, S - ey)
+                if (e == 5) florWakanki(P, C + ex, S - ey + 3) else disco(P, C + ex, S - ey + 1, 1.5, P.R.punta)
+            }
+        }
+    }
+
+    // --- Huarango: tronco torcido, copa plana de hojitas, amentos y vainas
+    private fun huarango(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#6b4a33")
+        fun fr(x: Double, y: Double, a0: Double, a1: Double, len: Double) = fronda(P, x, y, a0, a1, len, pinna = 2.6, ancho = 1.1, angulo = 62.0)
+        if (e == 1) {
+            curva(P, C, S, C - 1, S - 4, C, S - 7, OpCurva(rampa = Rt))
+            fr(C, S - 7, -40.0, -62.0, 7.0)
+            fr(C, S - 7, 40.0, 62.0, 7.0)
+            return
+        }
+        if (e == 2) {
+            curva(P, C, S, C + 3, S - 8, C - 1, S - 14, OpCurva(rampa = Rt, grosor = 2))
+            for (f in listOf(d(-62, -92, 10), d(56, 86, 10), d(-16, -32, 10), d(20, 36, 9))) fr(C - 1, S - 14, f[0], f[1], f[2])
+            return
+        }
+        val cima = S - intArrayOf(0, 0, 0, 15, 17, 19)[e]
+        val ancho = intArrayOf(0, 0, 0, 16, 19, 21)[e]
+        elipse(P, C, cima - 5, ancho.toDouble(), 5.5, P.R.hoja, 1)
+        cilindro(P, C - 1, S, C + 3, S - 8, 3.2, 2.4, OpCilindro(rampa = Rt, tope = SUELO))
+        cilindro(P, C + 3, S - 8, C - 1, cima, 2.4, 1.8, OpCilindro(rampa = Rt))
+        curva(P, C - 1, cima + 2, C - 8, cima, C - ancho + 4, cima - 3, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C, cima + 1, C + 8, cima - 1, C + ancho - 3, cima - 2, OpCurva(rampa = Rt, grosor = 2))
+        val n = 26 + e * 5
+        for (i in 0 until n) {
+            val x = C + (P.rng() * 2 - 1) * (ancho - 1)
+            val y = cima - 5 + (P.rng() * 2 - 1) * 4.5 - 1.5
+            hoja(P, x, y, (x - C) * 3 + (P.rng() - 0.5) * 50, 3.2, 1.2, OpHoja(nervio = false, capa = if (P.rng() < 0.4) 1 else 0))
+        }
+        if (e >= 4 && !P.marchita) {
+            for (i in 0 until 7) {
+                val x = C - ancho + 5 + (i * (2 * ancho - 10)).toDouble() / 6
+                val y = cima + 0.5 - abs(x - C) * 0.08
+                if (e == 4) {
+                    for (j in 0 until 4) pm(P, x, y + j, P.R.flor[if (j < 2) 4 else 3])
+                } else {
+                    val lado = if (i % 2 != 0) 1 else -1
+                    curva(P, x, y, x + lado * 3, y + 3, x + lado * 2, y + 7, OpCurva(rampa = P.R.fruto, grosor = 2))
+                }
+            }
+        }
+    }
+
+    // --- Ichu: mata de paja de la puna con plumas de semillas
+    private fun ichu(P: Pincel, e: Int) {
+        val n = intArrayOf(0, 7, 12, 18, 24, 30)[e]
+        val alto = intArrayOf(0, 9, 15, 21, 25, 28)[e]
+        val Rp = tinte(P, "#d4b56a")
+        for (i in 0 until n) {
+            val f = (i + 0.5) / n
+            val lado = (f - 0.5) * 2
+            val h = alto * (0.65 + 0.35 * cos(lado * 1.2)) + P.rng() * 3
+            val x1 = C + lado * (10 + h * 0.55) + (P.rng() - 0.5) * 3
+            val y1 = S - h + abs(lado) * h * 0.35
+            val R = if (i % 3 == 0) Rp else P.R.hoja
+            curva(P, C + lado * 3, S, C + lado * 4, S - h * 0.85, x1, y1, OpCurva(rampa = sube(R, if (i % 2 != 0) 1 else 2)))
+        }
+        if (e >= 4) {
+            val m = if (e == 4) 3 else 6
+            for (i in 0 until m) {
+                val lado = ((i + 0.5) / m - 0.5) * 2
+                val x1 = C + lado * 14
+                val y1 = S - alto - 5 + abs(lado) * 6
+                curva(P, C + lado * 2, S, C + lado * 3, S - alto, x1, y1, OpCurva(rampa = sube(Rp, 1)))
+                for (j in 0 until 7) pm(P, x1 + (if (j % 2 != 0) 1 else -1) * (1 + j * 0.3) + lado * j * 0.6, y1 + j, Rp[if (j % 3 != 0) 5 else 4])
+            }
+        }
+    }
+
+    // --- Quenua: arbolito de altura con corteza roja que se pela
+    private fun quenua(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#b4552f")
+        val Rl = tinte(P, "#e6a77c")
+        fun mata(cx: Double, cy: Double, r: Double, capa: Int) {
+            val n = ri(r * 2.2)
+            for (i in 0 until n) {
+                val a = (i * 360).toDouble() / n + P.rng() * 25
+                val rad = (a * Math.PI) / 180
+                hoja(P, cx + sin(rad) * r * 0.35, cy - cos(rad) * r * 0.35, if (a > 180) a - 360 else a, r * 0.75, 1.9, OpHoja(capa = capa, nervio = false, curva = 0.2))
+            }
+        }
+        if (e == 1) {
+            curva(P, C, S, C + 1, S - 4, C, S - 8, OpCurva(rampa = Rt))
+            mata(C, S - 9, 4.0, 0)
+            return
+        }
+        if (e == 2) {
+            mata(C + 1, S - 15, 5.5, 1)
+            curva(P, C, S, C - 3, S - 8, C + 1, S - 14, OpCurva(rampa = Rt, grosor = 2))
+            mata(C + 1, S - 15, 5.5, 0)
+            mata(C - 3, S - 8, 3.5, 0)
+            return
+        }
+        val cima = S - intArrayOf(0, 0, 0, 17, 19, 21)[e]
+        val grupos = mutableListOf(d(C - 9, cima + 1, 5.5), d(C + 9, cima, 6), d(C + 1, cima - 6, 6.5))
+        if (e >= 4) grupos.addAll(listOf(d(C - 3, cima - 2, 5), d(C + 5, cima + 4, 4.5)))
+        for (g in grupos) elipse(P, g[0], g[1], g[2] * 0.95, g[2] * 0.75, P.R.hoja, 1)
+        for (g in grupos) mata(g[0], g[1], g[2], 1)
+        cilindro(P, C - 2, S, C - 6, S - 12, 2.2, 1.6, OpCilindro(rampa = Rt, anillos = true, tope = SUELO))
+        cilindro(P, C + 1, S, C + 6, S - 14, 2.1, 1.5, OpCilindro(rampa = Rt, anillos = true, tope = SUELO))
+        cilindro(P, C, S, C + 1, cima, 2.6, 1.7, OpCilindro(rampa = Rt, anillos = true, tope = SUELO))
+        curva(P, C - 6, S - 12, C - 8, cima + 4, C - 9, cima + 1, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C + 6, S - 14, C + 8, cima + 3, C + 9, cima, OpCurva(rampa = Rt, grosor = 2))
+        for (p in listOf(d(C - 1, S - 3), d(C + 1, S - 8), d(C - 4, S - 9), d(C + 4, S - 10), d(C, S - 13))) {
+            pm(P, p[0], p[1], Rl[4])
+            pm(P, p[0] + 1, p[1], Rl[3])
+        }
+        for (g in grupos) mata(g[0], g[1], g[2], 0)
+        if (e == 5 && !P.marchita) for (g in grupos) hoja(P, g[0], g[1] - 3, 8.0, 3.0, 1.6, OpHoja(rampa = P.R.brote, nervio = false))
+    }
+
+    // --- Lucuma: hojas largas en roseta y frutos verdes de pulpa naranja
+    private fun frutoLucuma(P: Pincel, x: Double, y: Double, partida: Boolean) {
+        disco(P, x, y, 3.4, P.R.fruto)
+        val m = mec(P, x, y)
+        val cx = m[0]
+        val cy = m[1]
+        val X = ri(cx)
+        val Y = ri(cy)
+        pon(P.l, X, Y - 4, P.R.tallo[1])
+        if (!partida) return
+        val N = tinte(P, "#f0a030")
+        for (yy in Y - 2..Y + 2) {
+            for (xx in X..X + 2) {
+                if (pow(xx - cx, 2.0) + pow(yy - cy, 2.0) > 4.6) continue
+                pon(P.l, xx, yy, N[if (xx == X) 5 else if (yy < Y) 4 else 3])
+            }
+        }
+        val Sm = tinte(P, "#5a3a22")
+        pon(P.l, X + 1, Y, Sm[2])
+        pon(P.l, X + 1, Y - 1, Sm[3])
+    }
+
+    private fun lucuma(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#6e5a48")
+        fun roseta(x: Double, y: Double, r: Double, capa: Int) {
+            for (a in intArrayOf(-150, -105, -60, -20, 20, 60, 105, 150)) {
+                hoja(P, x, y, a + (P.rng() - 0.5) * 10, r, 2.4, OpHoja(perfil = "lanza", capa = capa, curva = 0.12, nervio = false))
+            }
+        }
+        if (e == 1) {
+            curva(P, C, S, C, S - 4, C + 0.5, S - 8, OpCurva(rampa = Rt))
+            hoja(P, C + 0.5, S - 8, -42.0, 6.5, 2.0, OpHoja(perfil = "lanza", nervio = false))
+            hoja(P, C + 0.5, S - 8, 38.0, 7.0, 2.1, OpHoja(perfil = "lanza", nervio = false))
+            return
+        }
+        if (e == 2) {
+            curva(P, C, S, C - 1, S - 7, C + 0.5, S - 14, OpCurva(rampa = Rt, grosor = 2))
+            roseta(C + 0.5, S - 14, 7.0, 0)
+            return
+        }
+        val cima = S - intArrayOf(0, 0, 0, 17, 19, 21)[e]
+        val puntas = mutableListOf(d(C - 10, cima - 3), d(C + 11, cima - 4), d(C + 1, cima - 10))
+        if (e >= 4) puntas.addAll(listOf(d(C - 5, cima - 12), d(C + 7, cima - 11)))
+        for (p in puntas) roseta(p[0], p[1], 8.0, 1)
+        cilindro(P, C, S, C + 1, cima + 3, 2.4, 1.6, OpCilindro(rampa = Rt, tope = SUELO))
+        for (p in puntas) curva(P, C + 0.5, cima + 4, (C + p[0]) / 2, cima + 2, p[0], p[1], OpCurva(rampa = Rt, grosor = 2))
+        for (p in puntas) roseta(p[0], p[1], 7.5, 0)
+        if (e >= 4 && !P.marchita) {
+            puntas.take(4).forEachIndexed { i, p ->
+                if (e == 4) disco(P, p[0] + (if (i % 2 != 0) 2 else -2), p[1] + 4, 1.8, P.R.verde)
+                else frutoLucuma(P, p[0] + (if (i % 2 != 0) 2 else -2), p[1] + 7, i == 1)
+            }
+        }
+    }
+
+    // --- Aguaymanto: hojas acorazonadas, campanitas amarillas y farolitos de papel
+    private fun campana(P: Pincel, x: Double, y: Double) {
+        val m = mec(P, x, y)
+        val X = ri(m[0])
+        val Y = ri(m[1])
+        val R = P.R.flor
+        val M = tinte(P, "#6b4a1e")
+        pon(P.l, X, Y, P.R.hoja[2])
+        pon(P.l, X - 1, Y + 1, R[4]); pon(P.l, X, Y + 1, R[5]); pon(P.l, X + 1, Y + 1, R[3])
+        listOf(R[3], R[4], M[2], R[3], R[2]).forEachIndexed { i, c -> pon(P.l, X - 2 + i, Y + 2, c) }
+        listOf(R[3], M[1], R[2], M[1], R[1]).forEachIndexed { i, c -> pon(P.l, X - 2 + i, Y + 3, c) }
+    }
+
+    private fun farolito(P: Pincel, x: Double, y: Double, abierto: Boolean) {
+        val m = mec(P, x, y)
+        val X = ri(m[0])
+        val Y = ri(m[1])
+        val H = tinte(P, "#d8bf7e")
+        val B = tinte(P, "#f29a1f")
+        pon(P.l, X, Y, P.R.tallo[2])
+        intArrayOf(1, 3, 5, 5, 5, 3, 1).forEachIndexed { i, w ->
+            val yy = Y + 1 + i
+            val mitad = w shr 1
+            for (dx in -mitad..mitad) {
+                val borde = abs(dx) == mitad && w > 1
+                var c = if (borde) H[if (dx < 0) 2 else 1] else H[if (dx % 2 == 0) (if (dx < 0) 4 else 3) else 2]
+                if (i == 0) c = H[3]
+                if (abierto && i >= 2 && i <= 5 && abs(dx) <= 1) c = B[if (dx < 0) 5 else if (dx == 0) (if (i < 4) 4 else 3) else 2]
+                pon(P.l, X + dx, yy, c)
+            }
+        }
+    }
+
+    private fun aguaymanto(P: Pincel, e: Int) {
+        val cor = OpHoja(perfil = "corazon", curva = 0.08, nervio = false)
+        val alto = intArrayOf(0, 8, 14, 19, 22, 24)[e]
+        val eje = bez(C, S, C + 2, S - alto * 0.5, C - 0.5, S - alto)
+        val ramas = if (e <= 1) emptyList() else if (e == 2) listOf(d(0.5, -60, 9)) else listOf(d(0.3, -62, 13), d(0.42, 58, 13), d(0.66, -40, 10), d(0.75, 44, 10))
+        val puntos = ArrayList<DoubleArray>()
+        curva(P, C, S, C + 2, S - alto * 0.5, C - 0.5, S - alto, OpCurva(grosor = if (e >= 3) 2 else 1))
+        ramas.forEachIndexed { i, r ->
+            val p0 = eje.en(r[0])
+            val nudos = ramaArco(P, p0[0], p0[1], r[1], r[1] * 1.2, r[2], 3)
+            nudos.forEachIndexed { j, n ->
+                hoja(P, n[0], n[1], n[2] + (if (j % 2 != 0) 50 else -50), 5.5, 3.1, cor.copy(capa = (i + j) % 2))
+                puntos.add(d(n[0] + sign(r[1]) * 1, n[1] + 2))
+            }
+        }
+        val tope = eje.en(1.0)
+        hoja(P, tope[0], tope[1], -40.0, if (e == 1) 5.0 else 6.0, if (e == 1) 2.8 else 3.3, cor)
+        hoja(P, tope[0], tope[1], 36.0, if (e == 1) 5.0 else 6.0, if (e == 1) 2.8 else 3.3, cor)
+        if (e >= 2) {
+            val mm = eje.en(0.55)
+            hoja(P, mm[0], mm[1], -80.0, 6.0, 3.2, cor)
+            hoja(P, mm[0], mm[1], 78.0, 6.0, 3.2, cor)
+        }
+        if (e >= 4 && !P.marchita) {
+            puntos.take(7).forEachIndexed { i, p -> if (e == 4) campana(P, p[0], p[1]) else farolito(P, p[0], p[1], i % 3 == 1) }
+        }
+    }
+
+    // --- Quinua: tallo recto, hojas de pata de ganso y panoja de colores
+    private fun quinua(P: Pincel, e: Int) {
+        val alto = intArrayOf(0, 9, 16, 24, 30, 34)[e]
+        val Rt = tinte(P, "#86803a")
+        val eje = bez(C, S, C - 1, S - alto * 0.5, C, S - alto)
+        val n = intArrayOf(0, 2, 4, 6, 8, 9)[e]
+        val hojas = ArrayList<DoubleArray>()
+        for (i in 0 until n) {
+            val f = 0.12 + (0.78 * i) / max(1, n)
+            val p = eje.en(f)
+            val lado = if (i % 2 != 0) 1 else -1
+            val largo = (8 - 3.5 * f) * (if (e == 1) 0.7 else 1.0)
+            hojas.add(d(p[0], p[1], lado * (52 + f * 18), largo, i % 2))
+        }
+        for (h in hojas.filter { it[4] == 1.0 }) hoja(P, h[0], h[1], h[2], h[3], h[3] * 0.55, OpHoja(dientes = 2, curva = 0.18, capa = 1, nervio = h[3] > 5))
+        curva(P, C, S, C - 1, S - alto * 0.5, C, S - alto, OpCurva(rampa = Rt, grosor = if (e >= 3) 2 else 1))
+        for (h in hojas.filter { it[4] == 0.0 }) hoja(P, h[0], h[1], h[2], h[3], h[3] * 0.55, OpHoja(dientes = 2, curva = 0.18, nervio = h[3] > 5))
+        if (e >= 3) {
+            val R = if (e == 5) P.R.flor else if (e == 4) tinte(P, "#b9b84a") else tinte(P, "#8fae4a")
+            panoja(P, C, S - alto + 2, intArrayOf(0, 0, 0, 5, 10, 14)[e], doubleArrayOf(0.0, 0.0, 0.0, 2.2, 3.6, 4.6)[e], R)
+            if (e == 5) {
+                val p1 = eje.en(0.72)
+                val p2 = eje.en(0.62)
+                panoja(P, p1[0] - 4, p1[1] - 1, 7, 2.2, R)
+                panoja(P, p2[0] + 4, p2[1] - 1, 6, 2.0, R)
+            }
+        } else {
+            val t = eje.en(1.0)
+            hoja(P, t[0], t[1], -20.0, 4.0, 2.0, OpHoja(rampa = P.R.brote, nervio = false))
+            hoja(P, t[0], t[1], 22.0, 4.0, 2.0, OpHoja(rampa = P.R.brote, nervio = false))
+        }
+    }
+
+    // --- Chancapiedra: ramitas con hojitas en dos filas y frutitos debajo
+    private fun chancapiedra(P: Pincel, e: Int) {
+        val alto = intArrayOf(0, 8, 13, 18, 21, 23)[e]
+        val Rt = tinte(P, "#9a6a4a")
+        val eje = bez(C, S, C + 1, S - alto * 0.5, C, S - alto)
+        curva(P, C, S, C + 1, S - alto * 0.5, C, S - alto, OpCurva(rampa = Rt))
+        val n = intArrayOf(0, 2, 4, 6, 7, 8)[e]
+        val bajo = ArrayList<DoubleArray>()
+        for (i in n - 1 downTo 0) {
+            val f = 0.25 + (0.68 * i) / max(1, n)
+            val p = eje.en(f)
+            val lado = if (i % 2 != 0) 1 else -1
+            val pts = fronda(P, p[0], p[1], lado * 66.0, lado * 96.0, 8.5 - 3 * f, pinna = 2.2, ancho = 1.0, angulo = 78.0, pasosPedidos = 5, raquis = Rt, capa = i % 2)
+            for (q in pts.drop(1)) bajo.add(d(q[0], q[1] + 1.5))
+        }
+        val t = eje.en(1.0)
+        hoja(P, t[0], t[1], -18.0, 3.0, 1.3, OpHoja(rampa = P.R.brote, nervio = false))
+        hoja(P, t[0], t[1], 18.0, 3.0, 1.3, OpHoja(rampa = P.R.brote, nervio = false))
+        if (e >= 4 && !P.marchita) {
+            bajo.forEachIndexed { i, q ->
+                if (i % 2 != 0) return@forEachIndexed
+                if (e == 4) pm(P, q[0], q[1], P.R.flor[5])
+                else {
+                    pm(P, q[0], q[1], P.R.verde[4])
+                    pm(P, q[0] + 1, q[1], P.R.verde[3])
+                    pm(P, q[0], q[1] + 1, P.R.verde[2])
+                }
+            }
+        }
+    }
+
+    // --- Matico: tallos con nudos, hojas rugosas y espigas curvas como ganchos
+    private val TALLOS_MATICO = listOf(
+        emptyList(),
+        listOf(d(0, -4, 9)),
+        listOf(d(0, -6, 15)),
+        listOf(d(-1, -14, 20), d(1, 16, 18)),
+        listOf(d(-1, -16, 23), d(1, 18, 21), d(0, -2, 26)),
+    )
+
+    private fun matico(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#6f7a3e")
+        val Rs = P.R.flor
+        val patron = { p: InfoHoja, tono: Int, borde: Boolean, _: Int, _: Int, L: Double ->
+            if (!borde && p.s > 0.22 && p.s < 0.9 && ri(p.t * L * 1.2 + p.s * 2) % 3 == 0) P.R.hoja[max(1, tono - 1)] else null
+        }
+        val tallos = TALLOS_MATICO[min(e, 4)]
+        for (i in tallos.indices.reversed()) {
+            val (dx, ang, len) = Triple(tallos[i][0], tallos[i][1], tallos[i][2])
+            val pasos = max(2, ri(len / 6))
+            val nudos = ramaArco(P, C + dx, S, ang * 0.4, ang, len + (if (e == 5) 2 else 0), pasos, OpCurva(rampa = Rt, grosor = 2))
+            nudos.forEachIndexed { j, n ->
+                disco(P, n[0], n[1], 1.2, Rt)
+                val lado = if (j % 2 != 0) 1 else -1
+                val largo = min(e, 3) * 2.6 + 3.5
+                hoja(P, n[0], n[1], n[2] + lado * 64, largo, largo * 0.3, OpHoja(perfil = "lanza", curva = 0.24, nervio = largo > 8, patron = patron, capa = j % 2))
+                if (e >= 4 && !P.marchita && j < nudos.size - 1) {
+                    val l = if (e == 5) 8.0 else 5.0
+                    curva(P, n[0], n[1], n[0] - lado * l * 0.7, n[1] - l * 0.15, n[0] - lado * l * 0.55, n[1] - l, OpCurva(rampa = Rs, grosor = 2))
+                }
+            }
+            val u = nudos.last()
+            hoja(P, u[0], u[1], u[2], 5.0, 1.6, OpHoja(perfil = "lanza", rampa = P.R.brote, nervio = false))
+        }
+    }
+
+    // --- Molle: arbol lloron de hojas colgantes y racimos de pimienta rosada
+    private fun bayas(P: Pincel, x: Double, y: Double) {
+        val R = P.R.fruto
+        for ((dx, dy) in listOf(0 to 0, -2 to 2, 1 to 2, -1 to 4, 2 to 4, 0 to 6)) {
+            pm(P, x + dx, y + dy, R[4])
+            pm(P, x + dx + 1, y + dy, R[2])
+            pm(P, x + dx, y + dy + 1, R[3])
+            pm(P, x + dx + 1, y + dy + 1, R[1])
+        }
+    }
+
+    private fun molle(P: Pincel, e: Int) {
+        val Rt = tinte(P, "#6d5340")
+        fun fr(x: Double, y: Double, a0: Double, a1: Double, len: Double, capa: Int = 0) =
+            fronda(P, x, y, a0, a1, len, pinna = 2.4, ancho = 1.0, angulo = 58.0, capa = capa)
+        if (e == 1) {
+            curva(P, C, S, C, S - 4, C, S - 8, OpCurva(rampa = Rt))
+            fr(C, S - 8, -50.0, -84.0, 7.0)
+            fr(C, S - 8, 50.0, 84.0, 7.0)
+            return
+        }
+        if (e == 2) {
+            curva(P, C, S, C - 2, S - 7, C, S - 14, OpCurva(rampa = Rt, grosor = 2))
+            for (f in listOf(d(-70, -150, 12), d(70, 150, 12), d(-30, -110, 10), d(30, 110, 10))) fr(C, S - 14, f[0], f[1], f[2])
+            return
+        }
+        val cima = S - intArrayOf(0, 0, 0, 19, 21, 23)[e]
+        cilindro(P, C - 1, S, C + 2, cima + 3, 2.6, 1.7, OpCilindro(rampa = Rt, tope = SUELO))
+        curva(P, C + 2, cima + 4, C - 6, cima - 4, C - 12, cima - 3, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C + 2, cima + 4, C + 9, cima - 4, C + 13, cima - 2, OpCurva(rampa = Rt, grosor = 2))
+        curva(P, C + 2, cima + 4, C + 1, cima - 4, C, cima - 9, OpCurva(rampa = Rt, grosor = 2))
+        val anclas = mutableListOf(
+            d(C - 12, cima - 3, -1, 16), d(C + 13, cima - 2, 1, 16), d(C, cima - 9, -1, 13), d(C, cima - 9, 1, 13),
+            d(C - 6, cima - 3, -1, 14), d(C + 7, cima - 3, 1, 13)
+        )
+        if (e >= 4) anclas.addAll(listOf(d(C - 3, cima - 7, -1, 11), d(C + 4, cima - 7, 1, 11)))
+        anclas.forEachIndexed { i, a -> fr(a[0], a[1], a[2] * 55, a[2] * 172, a[3] + (if (e == 5) 1 else 0), i % 2) }
+        if (e >= 4 && !P.marchita) {
+            for (a in anclas.take(6)) {
+                val bx = a[0] + a[2] * 4
+                val by = a[1] + a[3] * 0.45
+                if (e == 4) panoja(P, bx, by, 4, 1.4, P.R.flor, hacia = 1, ralo = true) else bayas(P, bx, by)
+            }
+        }
+    }
+
+    // --- Lengua de suegra: hojas espada con bandas claras y borde amarillo
+    private val HOJAS_LENGUA = listOf(
+        emptyList(),
+        listOf(d(-1, 9, -8, 0), d(1, 7, 12, 0)),
+        listOf(d(-3, 13, -14, 1), d(3, 12, 16, 1), d(0, 16, 2, 0)),
+        listOf(d(-6, 17, -16, 1), d(5, 16, 18, 1), d(-2, 24, -5, 0), d(2, 22, 7, 0), d(0, 13, -1, 0)),
+        listOf(d(-7, 19, -18, 1), d(6, 18, 19, 1), d(-3, 27, -6, 0), d(3, 25, 8, 0), d(0, 15, -1, 0), d(-5, 12, -24, 0)),
+        listOf(d(-7, 20, -18, 1), d(6, 19, 19, 1), d(-3, 30, -6, 0), d(3, 27, 8, 0), d(0, 17, -1, 0), d(-5, 13, -24, 0), d(1, 22, 3, 1)),
+    )
+
+    private fun lenguaSuegra(P: Pincel, e: Int) {
+        val Rb = tinte(P, "#d8c24a")
+        val Rc = tinte(P, "#7aa060")
+        val patron = { p: InfoHoja, tono: Int, borde: Boolean, _: Int, _: Int, L: Double ->
+            if (borde || p.s > 0.8) Rb[max(2, tono)]
+            else {
+                val banda = floor((p.t * L) / 2.2 + sin(p.s * 4 + p.t * 9) * 0.8).toInt()
+                if (banda % 3 == 0) Rc[tono] else null
+            }
+        }
+        val o = OpHoja(perfil = "gorda", curva = 0.04, nervio = false, patron = patron)
+        for (h in HOJAS_LENGUA[e].sortedByDescending { it[3] }) {
+            hoja(P, C + h[0], S, h[2], h[1], if (h[1] > 15) 3.4 else 2.6, o.copy(capa = h[3].toInt()))
+        }
+        if (e == 5) {
+            hoja(P, C + 11, S, 12.0, 8.0, 2.2, o)
+            hoja(P, C + 12, S, 26.0, 6.0, 2.0, o)
+        }
+    }
+
+    // --- Sabila: roseta de hojas carnosas con manchas, dientes y vara de flores
+    private fun sabila(P: Pincel, e: Int) {
+        val Rm = tinte(P, "#dfe9cf")
+        val Rd = tinte(P, "#eef0c8")
+        val patron = { p: InfoHoja, tono: Int, borde: Boolean, x: Int, y: Int, L: Double ->
+            if (borde) {
+                if (tono >= 2 && floor(p.t * L).toInt() % 4 == 0 && p.t > 0.15 && p.t < 0.85) Rd[3] else null
+            } else if (p.t > 0.12 && p.t < 0.8 && p.s < 0.75 && (((x * 7 + y * 11) % 17) + 17) % 17 == 0) {
+                Rm[if (tono >= 4) 4 else 3]
+            } else null
+        }
+        val s = doubleArrayOf(0.0, 0.45, 0.65, 0.85, 0.95, 1.0)[e]
+        if (e >= 4) {
+            val tope = if (e == 5) S - 41 else S - 30
+            val Rv = tinte(P, "#8fa07a")
+            curva(P, C + 1, S - 6, C + 3, (S + tope) / 2, C + 2, tope, OpCurva(rampa = Rv, grosor = 2))
+            if (!P.marchita) {
+                if (e == 4) disco(P, C + 2, tope - 1, 1.8, P.R.punta)
+                else {
+                    for (j in 0 until 6) {
+                        val lado = if (j % 2 != 0) 1 else -1
+                        val y = tope + j * 1.7
+                        pm(P, C + 2 + lado * 2, y, P.R.flor[4])
+                        pm(P, C + 2 + lado * 2, y + 1, P.R.flor[3])
+                        pm(P, C + 2 + lado * 2, y + 2, P.R.flor[2])
+                        pm(P, C + 2 + lado, y, Rv[3])
+                    }
+                }
+            }
+        }
+        val angulos = intArrayOf(-64, 60, -44, 42, -25, 23, -9, 8, 0).take(intArrayOf(0, 3, 5, 7, 8, 9)[e])
+        for (capa in intArrayOf(1, 0)) {
+            for (a in angulos.filter { (if (abs(it) > 45) 1 else 0) == capa }) {
+                val largo = (20 - abs(a) / 9.0) * s + 3
+                hoja(P, C + a / 22.0, S - 1, a.toDouble(), largo, 3 * s + 0.8, OpHoja(perfil = "lanza", curva = 0.12, nervio = false, marcado = true, patron = patron, capa = capa))
+            }
+        }
+    }
+
+    // --- Helecho espada: frondas largas que se arquean y caen sobre la maceta
+    private fun helechoEspada(P: Pincel, e: Int) {
+        val n = intArrayOf(0, 3, 6, 9, 12, 14)[e]
+        val len = intArrayOf(0, 9, 14, 19, 23, 26)[e]
+        class F(val a0: Double, val a1: Double, val largo: Double, val capa: Int)
+        val frondas = ArrayList<F>()
+        for (i in 0 until n) {
+            val f = (i + 0.5) / n
+            val a0 = -78 + 156 * f + (P.rng() - 0.5) * 8
+            val lado = if (a0 < 0) -1 else 1
+            val a1 = a0 + lado * (40 + abs(a0) * 0.9)
+            frondas.add(F(a0, a1, len * (0.85 + 0.25 * cos((a0 * Math.PI) / 180)) + P.rng() * 2, i % 2))
+        }
+        for (capa in intArrayOf(1, 0)) {
+            for (f in frondas.filter { it.capa == capa }) {
+                fronda(P, C + f.a0 / 26, S - 1, f.a0, f.a1, f.largo, pinna = if (e < 3) 2.7 else 3.6, ancho = 1.3, angulo = 72.0, capa = capa)
+            }
+        }
+        if (e >= 5 && !P.marchita) {
+            curva(P, C + 1, S, C + 3, S - 5, C + 2, S - 11, OpCurva(rampa = P.R.brote))
+            val m = mec(P, C + 2, S - 11)
+            for ((dx, dy) in listOf(1 to -1, 2 to -2, 1 to -3, 0 to -2)) pon(P.l, ri(m[0] + dx), ri(m[1] + dy), P.R.brote[4])
+        }
+    }
+
+    /** amp = balanceo; aleteo = giro de cada hoja; hoja/flor/fruto = colores propios de la especie. */
+    private class Especie(
+        val amp: Double, val aleteo: Double, val hoja: String, val flor: String?, val fruto: String?,
+        val maceta: EstiloMaceta, val dibujo: (Pincel, Int) -> Unit
+    )
+
+    private val ESPECIES: Map<String, Especie> by lazy {
+        mapOf(
+            "cantuta" to Especie(1.2, 4.0, "#5b8f4a", "#d81b60", null, EstiloMaceta("#c7683f")) { p, e -> cantuta(p, e) },
+            "quina" to Especie(0.8, 4.0, "#3d7d3f", "#f4a6c6", null, EstiloMaceta("#4c6c9c", banda = true)) { p, e -> quina(p, e) },
+            "puya" to Especie(0.25, 1.0, "#74958c", "#efe8c2", null, EstiloMaceta("#8f8a80", banda = true, acento = "#6b675f")) { p, e -> puya(p, e) },
+            "wakanki" to Especie(0.7, 3.0, "#3f7d47", "#f2661c", null, EstiloMaceta("#e9e5dc")) { p, e -> wakanki(p, e) },
+            "huarango" to Especie(0.7, 5.0, "#7a9e40", "#f2d23a", "#cfa54a", EstiloMaceta("#d7a23f")) { p, e -> huarango(p, e) },
+            "ichu" to Especie(2.2, 0.0, "#a3a04a", null, null, EstiloMaceta("#a67d58")) { p, e -> ichu(p, e) },
+            "quenua" to Especie(0.7, 4.0, "#3d6e3b", null, null, EstiloMaceta("#5d6672")) { p, e -> quenua(p, e) },
+            "lucuma" to Especie(0.8, 4.0, "#2f6e3c", null, "#d2c85a", EstiloMaceta("#c7683f", banda = true)) { p, e -> lucuma(p, e) },
+            "aguaymanto" to Especie(1.3, 5.0, "#5f9c4c", "#f3cf3a", "#f29a1f", EstiloMaceta("#e4d6b8", banda = true, acento = "#c7683f")) { p, e -> aguaymanto(p, e) },
+            "quinua" to Especie(1.4, 4.0, "#6b9b3f", "#c8365a", null, EstiloMaceta("#c7683f")) { p, e -> quinua(p, e) },
+            "chancapiedra" to Especie(1.2, 5.0, "#6fae55", "#eef3d8", null, EstiloMaceta("#a67d58")) { p, e -> chancapiedra(p, e) },
+            "matico" to Especie(1.1, 4.0, "#4d8240", "#e8dfa6", null, EstiloMaceta("#4c6c9c")) { p, e -> matico(p, e) },
+            "molle" to Especie(1.0, 6.0, "#709f48", "#f1e9c4", "#e0506b", EstiloMaceta("#d7a23f", banda = true)) { p, e -> molle(p, e) },
+            "lengua_suegra" to Especie(0.15, 0.6, "#2f5f3b", null, null, EstiloMaceta("#e9e5dc", banda = true, acento = "#2f5f3b")) { p, e -> lenguaSuegra(p, e) },
+            "sabila" to Especie(0.2, 1.2, "#7ea58c", "#f2b83a", null, EstiloMaceta("#8fa3ad")) { p, e -> sabila(p, e) },
+            "helecho_espada" to Especie(1.2, 6.0, "#4f9b40", null, null, EstiloMaceta("#a67d58")) { p, e -> helechoEspada(p, e) },
+        )
+    }
+
     // ---------------------------------------------------------------------------------------------- fotogramas
 
     private fun rampas(ap: Ap, estado: String?): Rampas {
@@ -973,13 +1749,18 @@ object MotorPlanta64 {
         "AZUL" to "#4A7FC1", "CREMA" to "#EBD9B0", "ROSA" to "#E88FB0", "DORADA" to "#D9A441", "TERRACOTA" to "#C46A3C"
     )
 
-    private fun estiloMaceta(forma: Forma, codigo: String?): EstiloMaceta {
-        if (codigo.isNullOrEmpty()) return forma.maceta
-        return forma.maceta.copy(color = CUERPO_MACETA[codigo] ?: CUERPO_MACETA.getValue("TERRACOTA"))
+    private fun estiloMaceta(forma: Forma, codigo: String?): EstiloMaceta = estiloMaceta(forma.maceta, codigo)
+
+    private fun estiloMaceta(base: EstiloMaceta, codigo: String?): EstiloMaceta {
+        if (codigo.isNullOrEmpty()) return base
+        return base.copy(color = CUERPO_MACETA[codigo] ?: CUERPO_MACETA.getValue("TERRACOTA"))
     }
 
     private fun dibujar(ap: Ap, etapaPedida: Int, k: Int, codigoMaceta: String?, estadoPedido: String?): IntArray {
+        val especie = ap.especie?.let { ESPECIES[it] }
         val forma = FORMAS.getValue(ap.forma)
+        // La especie trae sus propios colores (la IA solo aproxima los de la forma generica)
+        val colores = if (especie != null) ap.copy(colorHoja = especie.hoja, colorFlor = especie.flor, colorFruto = especie.fruto) else ap
         val ciclo = cicloDe(ap)
         var etapa = etapaPedida
         var estado = estadoPedido?.takeIf { it.isNotEmpty() }
@@ -990,15 +1771,20 @@ object MotorPlanta64 {
         }
         val marchita = estado != null
         val l = Lienzo()
-        if (codigoMaceta != SIN_MACETA) maceta(l, estiloMaceta(forma, codigoMaceta))
+        if (codigoMaceta != SIN_MACETA) maceta(l, estiloMaceta(especie?.maceta ?: forma.maceta, codigoMaceta))
+        val semillaAzar = if (especie != null) ap.especie!!.length * 7919 + 13 + etapa * 104729 else ap.forma.length * 7919 + etapa * 104729
         val P = Pincel(
-            l, k, marchita, Azar(ap.forma.length * 7919 + etapa * 104729),
-            forma.amp, forma.aleteo, if (estado == MUERTA) 5.5 else 3.5, rampas(ap, estado)
+            l, k, marchita, Azar(semillaAzar),
+            especie?.amp ?: forma.amp, especie?.aleteo ?: forma.aleteo, if (estado == MUERTA) 5.5 else 3.5, rampas(colores, estado),
+            estado
         )
         if (etapa == 0) {
             P.amp = 0.8
             P.aleteo = 9.0
             semilla(P)
+        } else if (especie != null) {
+            // Las especies dibujan sus propias flores y frutos
+            especie.dibujo(P, etapa)
         } else {
             val puntos = forma.dibujo(P, etapa, ciclo)
             if (!marchita && etapa >= 4 && ciclo != "follaje") {
@@ -1034,7 +1820,7 @@ object MotorPlanta64 {
         val ap = aparienciaDe(apariencia)
         val e = max(0, min(ETAPA_MARCHITA, etapa))
         val i = ((k % FOTOGRAMAS) + FOTOGRAMAS) % FOTOGRAMAS
-        val clave = "${ap.forma}|${ap.colorHoja}|${ap.colorFlor}|${ap.colorFruto}|${cicloDe(ap)}|$e|$i|${codigoMaceta.orEmpty()}|${estado.orEmpty()}"
+        val clave = "${ap.forma}|${ap.especie.orEmpty()}|${ap.colorHoja}|${ap.colorFlor}|${ap.colorFruto}|${cicloDe(ap)}|$e|$i|${codigoMaceta.orEmpty()}|${estado.orEmpty()}"
         synchronized(cache) { cache[clave]?.let { return it } }
         val argb = aArgb(dibujar(ap, e, i, codigoMaceta, estado))
         synchronized(cache) { cache[clave] = argb }
@@ -1045,7 +1831,7 @@ object MotorPlanta64 {
     fun macetaVaciaRgba(apariencia: Apariencia?, codigoMaceta: String? = null): IntArray {
         val ap = aparienciaDe(apariencia)
         val l = Lienzo()
-        maceta(l, estiloMaceta(FORMAS.getValue(ap.forma), codigoMaceta))
+        maceta(l, estiloMaceta(ap.especie?.let { ESPECIES[it]?.maceta } ?: FORMAS.getValue(ap.forma).maceta, codigoMaceta))
         contornear(l)
         sombra(l)
         return l.d

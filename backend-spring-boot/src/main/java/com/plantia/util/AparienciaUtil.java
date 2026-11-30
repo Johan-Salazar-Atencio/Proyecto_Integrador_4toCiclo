@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public final class AparienciaUtil {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Set<String> TEXTOS = Set.of("forma", "colorHoja", "colorFlor", "colorFruto");
+    private static final Set<String> TEXTOS = Set.of("forma", "especie", "colorHoja", "colorFlor", "colorFruto");
     private static final Set<String> BOOLEANOS = Set.of("tieneFlor", "tieneFruto");
     static final int MAX_TEXTO = 40;
 

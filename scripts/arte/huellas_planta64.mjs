@@ -16,7 +16,7 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'planta64-'))
 copyFileSync(path.join(componentes, 'macetas.js'), path.join(tmp, 'macetas.mjs'))
 const fuente = readFileSync(path.join(componentes, 'plantaPixelSprites.js'), 'utf8').replace("from './macetas'", "from './macetas.mjs'")
 writeFileSync(path.join(tmp, 'motor.mjs'), fuente)
-const { fotograma, macetaVacia } = await import(pathToFileURL(path.join(tmp, 'motor.mjs')).href)
+const { fotograma, macetaVacia, ESPECIES_PIXEL } = await import(pathToFileURL(path.join(tmp, 'motor.mjs')).href)
 
 const FORMAS = ['arbusto', 'arbol', 'helecho', 'suculenta', 'roseta', 'cactus', 'monstera', 'trepadora', 'palmera']
 const COLORES = [
@@ -48,6 +48,21 @@ for (const forma of FORMAS) {
 // Sin apariencia (planta vieja) y con forma desconocida
 for (let etapa = 0; etapa <= 6; etapa++) caso(null, etapa, 1, null, null)
 caso({ forma: 'baobab', colorHoja: 'no-es-color', tieneFlor: true, colorFlor: '#123', tieneFruto: false, colorFruto: null }, 4, 7, null, null)
+
+// Especies con dibujo propio: la clave lleva un campo mas (la especie)
+const casoEspecie = (especie, forma, etapa, k, maceta, estado) => {
+  const ap = { forma, especie, ...COLORES[1] }
+  const clave = [ap.forma, ap.colorHoja, ap.tieneFlor, ap.colorFlor, ap.tieneFruto, ap.colorFruto].map(v).join('|')
+  lineas.push(`${clave}|${etapa}|${k}|${v(maceta)}|${v(estado)}|${especie}=${huella(fotograma(ap, etapa, k, maceta, estado))}`)
+}
+for (const especie of [...ESPECIES_PIXEL, 'no-existe']) {
+  for (let etapa = 0; etapa <= 6; etapa++) {
+    for (const k of [0, 3, 7, 10]) for (const estado of [null, 'marchita', 'muerta']) casoEspecie(especie, 'arbusto', etapa, k, null, estado)
+  }
+  for (const maceta of ['NINGUNA', 'AZUL']) casoEspecie(especie, 'arbol', 5, 2, maceta, null)
+  lineas.push(`vacia|arbusto|AZUL|${especie}=${huella(macetaVacia({ forma: 'arbusto', especie }, 'AZUL'))}`)
+  lineas.push(`vacia|arbusto||${especie}=${huella(macetaVacia({ forma: 'arbusto', especie }))}`)
+}
 
 const destino = path.join(raiz, 'mobile-kotlin/app/src/test/resources/planta64_huellas.txt')
 writeFileSync(destino, `${lineas.join('\n')}\n`)

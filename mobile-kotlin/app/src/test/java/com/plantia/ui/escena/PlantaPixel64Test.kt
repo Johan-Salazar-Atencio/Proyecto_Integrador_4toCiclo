@@ -30,11 +30,11 @@ class PlantaPixel64Test {
             val (clave, esperada) = linea.split("=")
             val c = clave.split("|")
             val obtenida = if (c[0] == "vacia") {
-                huella(MotorPlanta64.macetaVaciaRgba(Apariencia(forma = c[1]), texto(c[2])))
+                huella(MotorPlanta64.macetaVaciaRgba(Apariencia(forma = c[1], especie = c.getOrNull(3)), texto(c[2])))
             } else {
                 val ap = if (c[0] == "-") null else Apariencia(
                     forma = c[0], colorHoja = texto(c[1]), tieneFlor = c[2] == "true", colorFlor = texto(c[3]),
-                    tieneFruto = c[4] == "true", colorFruto = texto(c[5])
+                    tieneFruto = c[4] == "true", colorFruto = texto(c[5]), especie = c.getOrNull(10)
                 )
                 huella(MotorPlanta64.fotogramaRgba(ap, c[6].toInt(), c[7].toInt(), texto(c[8]), texto(c[9])))
             }

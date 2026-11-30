@@ -16,6 +16,23 @@ const PLANTAS = [
   ['Roseta', { forma: 'roseta', colorHoja: '#6f9f8f' }],
   ['Cactus con flor', { forma: 'cactus', colorHoja: '#5f9e4a', tieneFlor: true, colorFlor: '#f25f8a' }],
   ['Trepadora', { forma: 'trepadora', colorHoja: '#4d9c50' }],
+  // Especies con dibujo propio (Django las reconoce por el nombre cientifico)
+  ['Cantuta', { forma: 'arbusto', especie: 'cantuta' }],
+  ['Quina', { forma: 'arbol', especie: 'quina' }],
+  ['Puya de Raimondi', { forma: 'roseta', especie: 'puya' }],
+  ['Orquídea wakanki', { forma: 'roseta', especie: 'wakanki' }],
+  ['Huarango', { forma: 'arbol', especie: 'huarango' }],
+  ['Ichu', { forma: 'helecho', especie: 'ichu' }],
+  ['Queñua', { forma: 'arbol', especie: 'quenua' }],
+  ['Lúcuma', { forma: 'arbol', especie: 'lucuma' }],
+  ['Aguaymanto', { forma: 'arbusto', especie: 'aguaymanto' }],
+  ['Quinua', { forma: 'arbusto', especie: 'quinua' }],
+  ['Chancapiedra', { forma: 'helecho', especie: 'chancapiedra' }],
+  ['Matico', { forma: 'arbusto', especie: 'matico' }],
+  ['Molle', { forma: 'arbol', especie: 'molle' }],
+  ['Lengua de suegra', { forma: 'suculenta', especie: 'lengua_suegra' }],
+  ['Sábila', { forma: 'roseta', especie: 'sabila' }],
+  ['Helecho espada', { forma: 'helecho', especie: 'helecho_espada' }],
 ]
 // "Foto" de prueba para la secuencia de digitalizar (en la app es la foto del escaneo)
 function fotoDePrueba() {

@@ -52,5 +52,7 @@ data class Apariencia(
     val tieneFlor: Boolean? = null,
     val colorFlor: String? = null,
     val tieneFruto: Boolean? = null,
-    val colorFruto: String? = null
+    val colorFruto: String? = null,
+    /** Especie con dibujo propio en el jardin (la reconoce el servidor); null = se dibuja segun la forma. */
+    val especie: String? = null
 )

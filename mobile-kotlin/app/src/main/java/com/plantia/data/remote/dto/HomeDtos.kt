@@ -90,7 +90,8 @@ data class AparienciaDto(
     val tieneFlor: Boolean? = null,
     val colorFlor: String? = null,
     val tieneFruto: Boolean? = null,
-    val colorFruto: String? = null
+    val colorFruto: String? = null,
+    val especie: String? = null
 )
 
 /** GET /api/v1/misiones/diaria (204 si no hay misiones activas) */

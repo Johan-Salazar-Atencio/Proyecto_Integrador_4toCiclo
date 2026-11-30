@@ -100,7 +100,7 @@ fun WeatherAlertDto.toDomain(): WeatherAlert = WeatherAlert(
 )
 
 fun AparienciaDto.toDomain(): Apariencia =
-    Apariencia(forma, colorHoja, tieneFlor, colorFlor, tieneFruto, colorFruto)
+    Apariencia(forma, colorHoja, tieneFlor, colorFlor, tieneFruto, colorFruto, especie)
 
 fun PlantSummaryDto.toDomain(): PlantSummary = PlantSummary(
     name = name,
