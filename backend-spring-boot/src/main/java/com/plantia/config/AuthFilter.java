@@ -40,8 +40,18 @@ public class AuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String path = request.getRequestURI();
-        if (!path.startsWith("/api/v1/") || path.startsWith("/api/v1/auth/")) {
+        // getRequestURI() es la ruta cruda: "/api;x=1/v1/plantas" o "/api/v1;x=1/plantas" no empiezan por
+        // "/api/v1/" pero Spring las enruta igual (quita los ";parametros"), y se saltaban este filtro.
+        // Ninguna ruta del API usa ";": se rechaza. Y se decide con la ruta ya normalizada por el servidor.
+        String crudo = request.getRequestURI();
+        if (crudo.contains(";") || crudo.toLowerCase().contains("%3b")) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            response.setContentType("application/json;charset=UTF-8");
+            mapper.writeValue(response.getWriter(), java.util.Map.of("error", "Ruta inválida"));
+            return;
+        }
+        String path = rutaNormalizada(request);
+        if (!requiereSesion(path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -69,6 +79,20 @@ public class AuthFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    /** Ruta decodificada y normalizada por el contenedor (sin "..", "//" ni ";parametros"). */
+    static String rutaNormalizada(HttpServletRequest request) {
+        String servlet = request.getServletPath() == null ? "" : request.getServletPath();
+        String info = request.getPathInfo() == null ? "" : request.getPathInfo();
+        String ruta = servlet + info;
+        return ruta.isEmpty() ? request.getRequestURI() : ruta;
+    }
+
+    /** Todo /api/v1/... pide sesión, salvo login y registro. */
+    static boolean requiereSesion(String path) {
+        String p = path.replaceAll("/{2,}", "/");
+        return (p.equals("/api/v1") || p.startsWith("/api/v1/")) && !p.startsWith("/api/v1/auth/");
     }
 
     private void rechazar(HttpServletResponse response, String mensaje) throws IOException {
