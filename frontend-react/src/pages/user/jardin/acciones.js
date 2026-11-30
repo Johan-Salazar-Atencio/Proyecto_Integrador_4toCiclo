@@ -6,6 +6,10 @@ export const ACCIONES = {
   ABONAR: { texto: 'Abonar', icono: '🌿', pista: '+10%', campo: 'healthPercent' },
 }
 
+// En recuperacion el abono rinde mucho mas (ABONO_RECUPERACION, ajustable por el admin): no se promete un numero
+export const pistaDe = (clave, planta) =>
+  clave === 'ABONAR' && planta.enRecuperacion ? 'Recupera' : ACCIONES[clave].pista
+
 // Aviso tras un cuidado: si ya estaba al 100 % no sirvio de nada
 export function mensajeCuidado(antes, despues, accion) {
   const nombre = despues.name

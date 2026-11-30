@@ -10,7 +10,7 @@ import Digitalizacion from '../../../components/Digitalizacion'
 import PlantaPixel from '../../../components/PlantaPixel'
 import EscenaPixel from '../../../components/EscenaPixel'
 import FondosPlanta from '../../../components/FondosPlanta'
-import { ACCIONES, mensajeCuidado } from './acciones'
+import { ACCIONES, mensajeCuidado, pistaDe } from './acciones'
 import { consejo, estadoAnimo, nivelBarra } from './animo'
 import { etapaDe } from './etapas'
 import useRestante, { formatoCuenta } from '../useRestante'
@@ -307,7 +307,7 @@ export default function Jardin() {
                 <button key={clave} className="jardin-accion" onClick={() => cuidar(clave)} disabled={cuidando || llegando}>
                   <span>{a.icono}</span>
                   <b>{a.texto}</b>
-                  <small>{a.pista}</small>
+                  <small>{pistaDe(clave, planta)}</small>
                 </button>
               ))}
             </div>

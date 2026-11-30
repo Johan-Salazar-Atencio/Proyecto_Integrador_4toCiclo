@@ -117,8 +117,15 @@ internal fun estadoAnimo(planta: PlantSummary): String = when {
     else -> "Triste"
 }
 
-/** Consejo segun la necesidad mas baja; si todo va bien, un mensaje positivo. */
+/**
+ * Consejo segun la necesidad mas baja; si todo va bien, un mensaje positivo.
+ * Muerta o golpeada por un evento, regar o dar sol no sirve: se dice lo unico que la ayuda (igual que la web).
+ */
 internal fun consejo(planta: PlantSummary): String {
+    if (planta.muerta) return "${planta.name} murió: revívela para seguir cuidándola."
+    if (planta.enRecuperacion) {
+        return "${planta.name} fue golpeada por un evento: solo el abono la salva, ¡no dejes que se acabe el tiempo!"
+    }
     val (minimo, mensaje) = listOf(
         planta.humidityPercent to "A ${planta.name} le falta agua: ¡riégala!",
         planta.lightPercent to "${planta.name} necesita más luz: sácala al sol.",
