@@ -239,11 +239,16 @@ class GardenViewModel(
                 is AbonoResultado.Con -> {
                     uiState = GardenUiState.Success(r.planta)
                     eligiendoAbono = false
-                    alTerminar("${abono.nombre} aplicado: ${r.planta.name} ${crecio(actual, r.planta)} 🌿")
+                    alTerminar(
+                        if (actual.muerta) "¡${r.planta.name} revivió con ${abono.nombre}! 🌱"
+                        else "${abono.nombre} aplicado: ${r.planta.name} ${crecio(actual, r.planta)} 🌿"
+                    )
                     cargarAbono()
                 }
                 is AbonoResultado.Fallo -> {
                     avisoAbono = r.mensaje
+                    // Sin la hoja abierta (revivir desde la tarjeta) el aviso va al snackbar
+                    if (!eligiendoAbono) alTerminar(r.mensaje)
                     // Puede que otro dispositivo ya lo gastara: se vuelve a leer el contador
                     cargarAbono()
                 }

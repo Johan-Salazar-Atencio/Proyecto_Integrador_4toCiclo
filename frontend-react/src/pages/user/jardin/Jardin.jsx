@@ -10,7 +10,7 @@ import Digitalizacion from '../../../components/Digitalizacion'
 import PlantaPixel from '../../../components/PlantaPixel'
 import EscenaPixel from '../../../components/EscenaPixel'
 import FondosPlanta from '../../../components/FondosPlanta'
-import { ACCIONES, mensajeCuidado, pistaDe } from './acciones'
+import { ACCIONES, mensajeCuidado, pistaDe, sinCupo } from './acciones'
 import { consejo, estadoAnimo, nivelBarra } from './animo'
 import { etapaDe } from './etapas'
 import useRestante, { formatoCuenta } from '../useRestante'
@@ -182,7 +182,7 @@ export default function Jardin() {
     }
   }
 
-  // Abono del inventario: descuenta 1 del contador y suma medio dia, 1 o 3 dias de crecimiento (maximo uno al dia por planta)
+  // Fertilizante del inventario: descuenta 1 y suma medio dia, 1 o 3 dias (maximo uno al dia por planta); el reforzado revive
   const abonarConInventario = async (abono) => {
     if (cuidando) return
     setCuidando(true)
@@ -194,11 +194,13 @@ export default function Jardin() {
       setAbonos((lista) => lista.map((a) => (a.idItem === abono.idItem ? { ...a, cantidad: Math.max(0, a.cantidad - 1) } : a)))
       setEstado((e) => ({ ...e, planta }))
       setEfecto({ tipo: 'ABONAR', id: Date.now() })
-      avisar(despues.indice > antes.indice
-        ? `¡${planta.name} creció! Ahora es: ${despues.nombre} 🎉`
-        : `${abono.nombre} aplicado: ${planta.name} ${diasGanados(estado.planta, planta)} 🌿`)
+      avisar(estado.planta.fase === 'MUERTA'
+        ? `¡${planta.name} revivió con ${abono.nombre}! 🌱`
+        : despues.indice > antes.indice
+          ? `¡${planta.name} creció! Ahora es: ${despues.nombre} 🎉`
+          : `${abono.nombre} aplicado: ${planta.name} ${diasGanados(estado.planta, planta)} 🌿`)
     } catch (err) {
-      avisar(err.message || 'No se pudo usar el abono.')
+      avisar(err.message || 'No se pudo usar el fertilizante.')
       cargarAbonos() // el contador pudo cambiar (409): se vuelve a leer
     } finally {
       setUsandoId(null)
@@ -235,6 +237,7 @@ export default function Jardin() {
   const etapa = etapaDe(planta)
   const marchita = etapa.marchita
   const muerta = planta.fase === 'MUERTA'
+  const reforzado = abonos.find((a) => a.codigo === 'ABONO_3')
 
   return (
     <div className="jardin">
@@ -298,13 +301,21 @@ export default function Jardin() {
             <button className="jardin-revivir" onClick={revivir} disabled={cuidando}>
               {planta.costoRevivir != null ? `Revivir · ${planta.costoRevivir} 🍃` : 'Revivir'}
             </button>
+            {/* El fertilizante reforzado tambien la revive, sin pagar hojas */}
+            {reforzado?.cantidad > 0 ? (
+              <button className="jardin-revivir jardin-revivir-fertilizante" onClick={() => abonarConInventario(reforzado)} disabled={cuidando}>
+                {usandoId === reforzado.idItem ? 'Reviviendo…' : `Revivir con ${reforzado.nombre} · ${textoTienes(reforzado.cantidad)}`}
+              </button>
+            ) : (
+              <small className="jardin-revivir-nota">También la revive un fertilizante reforzado de la tienda.</small>
+            )}
           </section>
         ) : (
           <>
             {planta.enRecuperacion && <Recuperacion segundos={planta.recuperacionSegundos} />}
             <div className="jardin-acciones aparece" style={{ animationDelay: '0.2s' }}>
               {Object.entries(ACCIONES).map(([clave, a]) => (
-                <button key={clave} className="jardin-accion" onClick={() => cuidar(clave)} disabled={cuidando || llegando}>
+                <button key={clave} className="jardin-accion" onClick={() => cuidar(clave)} disabled={cuidando || llegando || sinCupo(clave, planta)}>
                   <span>{a.icono}</span>
                   <b>{a.texto}</b>
                   <small>{pistaDe(clave, planta)}</small>
@@ -322,7 +333,7 @@ export default function Jardin() {
             )}
             {abonos.length > 0 && (
               <div className="jardin-abonos aparece" style={{ animationDelay: '0.26s' }}>
-                <p className="jardin-abonos-titulo">🌿 Abonos para {planta.name} · máximo 1 al día</p>
+                <p className="jardin-abonos-titulo">🌿 Fertilizantes para {planta.name} · máximo 1 al día</p>
                 {abonos.map((abono) => {
                   const { color } = estiloAbono(abono.codigo)
                   const hay = abono.cantidad > 0

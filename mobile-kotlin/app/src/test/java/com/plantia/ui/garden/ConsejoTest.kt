@@ -1,6 +1,8 @@
 package com.plantia.ui.garden
 
+import com.plantia.data.model.AccionCuidado
 import com.plantia.data.model.PlantSummary
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +26,20 @@ class ConsejoTest {
         val texto = consejo(planta(salud = 0, agua = 0, fase = "MUERTA"))
         assertTrue(texto.contains("revívela"))
         assertFalse(texto.contains("riégala"))
+    }
+
+    @Test
+    fun abonar_muestra_cuantas_veces_quedan_y_se_apaga_sin_cupo() {
+        val conCupo = planta().copy(abonosRestantes = 2)
+        assertEquals("+10% · quedan 2", pistaCuidado(AccionCuidado.ABONAR, conCupo))
+        assertEquals("Recupera · quedan 1", pistaCuidado(AccionCuidado.ABONAR, planta(enRecuperacion = true).copy(abonosRestantes = 1)))
+        assertEquals("Mañana más", pistaCuidado(AccionCuidado.ABONAR, planta().copy(abonosRestantes = 0)))
+        assertEquals("+20%", pistaCuidado(AccionCuidado.REGAR, planta().copy(abonosRestantes = 0)))
+        assertTrue(sinCupo(AccionCuidado.ABONAR, planta().copy(abonosRestantes = 0)))
+        assertFalse(sinCupo(AccionCuidado.REGAR, planta().copy(abonosRestantes = 0)))
+        // Un servidor viejo que no manda el cupo no bloquea nada
+        assertFalse(sinCupo(AccionCuidado.ABONAR, planta()))
+        assertEquals("+10%", pistaCuidado(AccionCuidado.ABONAR, planta()))
     }
 
     @Test

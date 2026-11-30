@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -45,7 +46,9 @@ fun CareActionButton(
     colorIcono: Color,
     colorFondo: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** false = sin efecto hoy (p. ej. sin cupo de abonos): se ve apagado y no responde. */
+    habilitado: Boolean = true
 ) {
     val interaccion = remember { MutableInteractionSource() }
     val presionado by interaccion.collectIsPressedAsState()
@@ -61,7 +64,8 @@ fun CareActionButton(
             .scale(escala)
             .clip(RoundedCornerShape(16.dp))
             .background(colorFondo.copy(alpha = 0.18f))
-            .clickable(interactionSource = interaccion, indication = null) {
+            .alpha(if (habilitado) 1f else 0.45f)
+            .clickable(interactionSource = interaccion, indication = null, enabled = habilitado) {
                 haptico.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }

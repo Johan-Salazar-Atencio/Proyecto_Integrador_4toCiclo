@@ -317,6 +317,49 @@ class AbonoServiceTest {
     }
 
     @Test
+    void elFertilizanteReforzadoReviveUnaPlantaMuertaYSumaSusDias() {
+        stock.put(REFORZADO, 1);
+        planta.setSaludPorcentaje(0);
+        planta.setEtapaCrecimiento("MUERTA");
+        planta.setRecuperacionHasta(null);
+
+        service.usar(1, 10, REFORZADO, HOY);
+
+        assertThat(planta.getEtapaCrecimiento()).isNotEqualTo("MUERTA");
+        assertThat(planta.getSaludPorcentaje()).isEqualTo(50);
+        assertThat(planta.getDiasCuidados()).isEqualTo(3);
+        assertThat(existencias(REFORZADO)).isZero();
+        assertThat(usuario.getMonedas()).isEqualTo(100); // no cobra hojas: revive con el fertilizante
+    }
+
+    @Test
+    void soloElReforzadoRevive() {
+        stock.put(SUAVE, 1);
+        stock.put(ORGANICO, 1);
+        planta.setEtapaCrecimiento("MUERTA");
+        planta.setSaludPorcentaje(0);
+
+        falla(HttpStatus.CONFLICT, () -> service.usar(1, 10, SUAVE, HOY));
+        falla(HttpStatus.CONFLICT, () -> service.usar(1, 10, ORGANICO, HOY));
+        assertThat(planta.getEtapaCrecimiento()).isEqualTo("MUERTA");
+        assertThat(existencias(SUAVE)).isEqualTo(1);
+        assertThat(existencias(ORGANICO)).isEqualTo(1);
+    }
+
+    @Test
+    void elReforzadoReviveAunqueLaPlantaYaHubieraCrecidoDelTodo() {
+        stock.put(REFORZADO, 1);
+        planta.setEtapaCrecimiento("MUERTA");
+        planta.setSaludPorcentaje(0);
+        planta.setDiasCuidados(7); // sin forma: 7 dias
+
+        service.usar(1, 10, REFORZADO, HOY);
+
+        assertThat(planta.getEtapaCrecimiento()).isNotEqualTo("MUERTA");
+        assertThat(planta.getDiasCuidados()).isEqualTo(7);
+    }
+
+    @Test
     void plantaQueYaCrecioDelTodoDa409YNoDescuenta() {
         stock.put(ORGANICO, 1);
         planta.setDiasCuidados(7); // sin forma: 7 dias

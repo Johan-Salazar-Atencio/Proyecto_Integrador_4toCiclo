@@ -12,6 +12,7 @@ export const RANGOS_PARAMETROS = {
   HORAS_RECUPERACION: { min: 1, max: 720, texto: 'Horas para abonar a una planta golpeada' },
   ABONO_RECUPERACION: { min: 1, max: 100, texto: 'Salud que recupera con el abono (%)' },
   SALUD_REVIVIDA: { min: 1, max: 100, texto: 'Salud con la que vuelve una planta revivida (%)' },
+  ABONOS_POR_DIA: { min: 1, max: 20, texto: 'Veces al día que se puede abonar cada planta' },
   MAX_PLANTAS_ACTIVAS: { min: 6, max: 60, texto: 'Plantas activas por usuario (fuera del baúl)' },
 }
 

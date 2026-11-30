@@ -27,6 +27,9 @@ import com.plantia.repositories.UsuarioRepository;
 @Service
 public class AbonoService {
 
+    /** El unico fertilizante que revive una planta muerta (el mas caro): asi revivir con hojas sigue teniendo sentido. */
+    static final String FERTILIZANTE_QUE_REVIVE = "ABONO_3";
+
     /** Existencias maximas por tipo de abono y compra maxima de una vez. */
     static final int MAX_EXISTENCIAS = 99;
     static final int MAX_POR_COMPRA = 10;
@@ -126,9 +129,10 @@ public class AbonoService {
     }
 
     /**
-     * Descuenta 1 abono del tipo y suma sus dias de crecimiento a la planta. 400 sin idItem; 404 si la planta no es
-     * suya o el articulo no es un abono; 409 si esta en el baul, muerta o marchita, ya crecio del todo, ya uso un
-     * abono hoy o no le quedan de ese tipo (nada se descuenta en ningun rechazo).
+     * Descuenta 1 fertilizante (en la app "abono" de la tienda) y suma sus dias de crecimiento a la planta; el reforzado
+     * ademas revive una planta muerta. 400 sin idItem; 404 si la planta no es suya o el articulo no es un fertilizante;
+     * 409 si esta en el baul, muerta (con otro que no sea el reforzado) o marchita, ya crecio del todo, ya uso uno hoy
+     * o no le quedan de ese tipo (nada se descuenta en ningun rechazo).
      */
     void usar(Integer userId, Integer idPlantaUsuario, Integer idItem, LocalDate hoy) {
         if (idItem == null) {
@@ -144,20 +148,25 @@ public class AbonoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La planta está en el baúl: sácala primero");
         }
         int total = CrecimientoPlanta.diasTotales(plantas.apariencia(p));
-        if ("MUERTA".equals(p.getEtapaCrecimiento())
-                || (p.getSaludPorcentaje() != null && p.getSaludPorcentaje() < PlantasService.SALUD_MARCHITA)) {
+        // Un fertilizante desactivado en la tienda se sigue pudiendo usar si el usuario ya lo tenia
+        ItemTienda abono = itemRepo.findById(idItem)
+                .filter(i -> "ABONO".equals(i.getTipo()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ese fertilizante no existe"));
+        // El fertilizante reforzado revive una planta muerta (en vez de pagar COSTO_REVIVIR); los demas no
+        boolean revive = "MUERTA".equals(p.getEtapaCrecimiento());
+        if (revive && !FERTILIZANTE_QUE_REVIVE.equals(abono.getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Solo el fertilizante reforzado revive una planta muerta");
+        }
+        if (!revive && p.getSaludPorcentaje() != null && p.getSaludPorcentaje() < PlantasService.SALUD_MARCHITA) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Primero hay que recuperar la planta");
         }
-        if (valor(p.getDiasCuidados()) >= total) {
+        if (!revive && valor(p.getDiasCuidados()) >= total) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La planta ya creció del todo");
         }
         if (hoy.equals(p.getUltimoDiaAbonoTienda())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya usaste un abono con esta planta hoy");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya usaste un fertilizante con esta planta hoy");
         }
-        // Un abono desactivado en la tienda se sigue pudiendo usar si el usuario ya lo tenia
-        ItemTienda abono = itemRepo.findById(idItem)
-                .filter(i -> "ABONO".equals(i.getTipo()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ese abono no existe"));
         Usuario u = usuarioRepo.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
         if (abonoRepo.descontarUno(userId, idItem) == 0) {
@@ -167,6 +176,9 @@ public class AbonoService {
         // Un abono usado tambien es un abono real para el logro ABONOS_TOTAL (ya esta bloqueado arriba)
         ProgresoService.sumarCuidado(u, "ABONAR");
         p.setUltimoDiaAbonoTienda(hoy);
+        if (revive) {
+            plantas.restaurarRevivida(p, java.time.LocalDateTime.now());
+        }
         PlantasService.sumarMediosDias(p, valor(abono.getMediosDias()), total);
         usuarioRepo.save(u);
         plantaRepo.save(p);

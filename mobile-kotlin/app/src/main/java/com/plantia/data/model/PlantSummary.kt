@@ -33,6 +33,8 @@ data class PlantSummary(
     val enBaul: Boolean = false,
     /** Codigo de la maceta que tiene puesta (TERRACOTA si no eligio otra). */
     val macetaCodigo: String = "TERRACOTA",
+    /** Veces que aun se puede usar "Abonar" hoy (tope diario por planta); null = sin dato, no se limita. */
+    val abonosRestantes: Int? = null,
     /** Respuesta de digitalizar una especie que ya estaba: no se reinicio (QA-04). */
     val yaEnJardin: Boolean = false
 ) {

@@ -86,6 +86,14 @@ public class PlantaUsuario {
     @Column(name = "ultimo_dia_abono_tienda")
     private LocalDate ultimoDiaAbonoTienda;
 
+    /** Veces que se uso el cuidado "Abonar" el dia [diaAbonos] (tope ParametrosJuego.abonosPorDia). */
+    @Column(name = "abonos_hoy", nullable = false)
+    private Integer abonosHoy = 0;
+
+    /** Dia al que corresponde [abonosHoy]; otro dia el contador vuelve a cero. */
+    @Column(name = "dia_abonos")
+    private LocalDate diaAbonos;
+
     /** true si un abono de medio dia dejo el crecimiento a la mitad de un dia (otro medio dia completa el dia). */
     @Column(name = "medio_dia_pendiente", nullable = false)
     private Boolean medioDiaPendiente = false;
@@ -164,6 +172,10 @@ public class PlantaUsuario {
     public void setMedioDiaPendiente(boolean medioDiaPendiente) { this.medioDiaPendiente = medioDiaPendiente; }
     public LocalDate getUltimoDiaAbonoTienda() { return ultimoDiaAbonoTienda; }
     public void setUltimoDiaAbonoTienda(LocalDate d) { this.ultimoDiaAbonoTienda = d; }
+    public Integer getAbonosHoy() { return abonosHoy; }
+    public void setAbonosHoy(Integer n) { this.abonosHoy = n; }
+    public LocalDate getDiaAbonos() { return diaAbonos; }
+    public void setDiaAbonos(LocalDate d) { this.diaAbonos = d; }
     public LocalDateTime getRecuperacionHasta() { return recuperacionHasta; }
     public void setRecuperacionHasta(LocalDateTime recuperacionHasta) { this.recuperacionHasta = recuperacionHasta; }
     public String getGolpeTipo() { return golpeTipo; }

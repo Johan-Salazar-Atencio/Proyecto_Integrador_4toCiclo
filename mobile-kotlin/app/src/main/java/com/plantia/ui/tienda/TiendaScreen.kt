@@ -176,7 +176,7 @@ private fun Contenido(
             CAT_MACETA to "Macetas",
             CAT_INVERNADERO to "Invernaderos",
             CAT_FONDO to "Fondos",
-            CAT_ABONO to "Abono"
+            CAT_ABONO to "Fertilizante"
         )
         if (horizontal) {
             // En horizontal sobra ancho y falta alto: titulo, categorias y hojas van en una sola fila
@@ -216,7 +216,7 @@ private fun Contenido(
                     CAT_MACETA -> "Las macetas se ven en tu colección y bajo tu planta."
                     CAT_INVERNADERO -> "El invernadero es el fondo de tu colección. Elige el que quieras desde su píldora."
                     CAT_FONDO -> "Los fondos son la escena que se ve detrás de cada planta en tu jardín."
-                    else -> "Compra abonos y se guardan en tu inventario; úsalos desde tu jardín. Máximo uno al día por planta."
+                    else -> "Compra fertilizantes y se guardan en tu inventario; úsalos desde tu jardín. Máximo uno al día por planta. El reforzado también revive una planta muerta."
                 },
                 fontSize = 11.5.sp,
                 color = TextSecondary,
@@ -255,7 +255,7 @@ private fun Contenido(
             }
             else -> {
                 if (tienda.abonos.isEmpty()) {
-                    item { Text("El abono no está disponible por ahora.", color = TextSecondary, fontSize = 14.sp) }
+                    item { Text("Los fertilizantes no están disponibles por ahora.", color = TextSecondary, fontSize = 14.sp) }
                 }
                 items(tienda.abonos, key = { "a${it.id}" }) { abono ->
                     TarjetaAbono(abono, tienda.monedas, ocupado, comprando = comprandoId == abono.id) { onComprar(abono) }

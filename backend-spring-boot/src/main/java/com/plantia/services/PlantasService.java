@@ -254,6 +254,17 @@ public class PlantasService {
             }
             case "ABONAR" -> {
                 util = valor(p.getSaludPorcentaje()) < 100;
+                int usados = abonosUsadosHoy(p, ahora.toLocalDate());
+                if (util && usados >= abonosPorDia()) {
+                    plantaRepo.save(p);
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Ya abonaste esta planta " + abonosPorDia() + " veces hoy: vuelve mañana");
+                }
+                if (util) {
+                    // Solo cuenta un abono que sirvio: abonar una planta al 100 % no gasta el cupo del dia
+                    p.setDiaAbonos(ahora.toLocalDate());
+                    p.setAbonosHoy(usados + 1);
+                }
                 // Una planta golpeada por un evento solo se recupera con abono, y cada uno rinde mucho mas
                 int sube = p.getRecuperacionHasta() != null ? parametros.abonoRecuperacion() : 10;
                 p.setSaludPorcentaje(tope(valor(p.getSaludPorcentaje()) + sube));
@@ -500,8 +511,16 @@ public class PlantasService {
         u.setMonedas(valor(u.getMonedas()) - costo);
         usuarioRepo.save(u);
 
-        LocalDateTime ahora = LocalDateTime.now();
-        p.setSaludPorcentaje(parametros.saludRevivida());
+        restaurarRevivida(p, LocalDateTime.now());
+        return map(plantaRepo.save(p));
+    }
+
+    /**
+     * Deja viva una planta muerta: salud de SALUD_REVIVIDA, agua y luz a la mitad, sin evento pendiente y en la fase
+     * que le toca por sus dias. Lo usan revivir (pagando hojas) y el fertilizante reforzado (AbonoService).
+     */
+    void restaurarRevivida(PlantaUsuario p, LocalDateTime ahora) {
+        p.setSaludPorcentaje(parametros != null ? parametros.saludRevivida() : 50);
         p.setHidratacionPorcentaje(50);
         p.setSolPorcentaje(50);
         p.setRecuperacionHasta(null);
@@ -513,7 +532,6 @@ public class PlantasService {
         p.setUltimoRiego(ahora);
         p.setUltimoSol(ahora);
         p.setUpdatedAt(ahora);
-        return map(plantaRepo.save(p));
     }
 
     /**
@@ -583,6 +601,15 @@ public class PlantasService {
         }
     }
 
+    /** Veces que se uso "Abonar" hoy en la planta (el contador de otro dia no cuenta). */
+    static int abonosUsadosHoy(PlantaUsuario p, LocalDate hoy) {
+        return hoy.equals(p.getDiaAbonos()) ? valor(p.getAbonosHoy()) : 0;
+    }
+
+    private int abonosPorDia() {
+        return parametros != null ? parametros.abonosPorDia() : 3;
+    }
+
     /** La planta si es del usuario; 404 si no existe o es de otro (no se revela que existe). */
     private PlantaUsuario propia(Integer userId, Integer idPlantaUsuario) {
         return plantaRepo.findById(idPlantaUsuario)
@@ -623,7 +650,8 @@ public class PlantasService {
                 "MUERTA".equals(p.getEtapaCrecimiento()) && parametros != null ? parametros.costoRevivir() : null,
                 enBaul(p),
                 macetaDe(p),
-                null);
+                null).conAbonosRestantes(
+                        Math.max(0, abonosPorDia() - abonosUsadosHoy(p, LocalDate.now())));
     }
 
     /** Codigo de la maceta puesta; la terracota si no eligio otra (o si el articulo ya no existe). */

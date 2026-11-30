@@ -43,7 +43,7 @@ import com.plantia.ui.theme.TextPrimary
 import com.plantia.ui.theme.TextSecondary
 
 /**
- * "Abonos para [planta]": solo el contador de cada abono (suave, orgánico, reforzado) y el acceso a la tienda.
+ * "Fertilizantes para [planta]": solo el contador de cada abono (suave, orgánico, reforzado) y el acceso a la tienda.
  * Usar uno descuenta 1 del contador; comprar se hace en la tienda. El servidor valida el tope de un abono al día.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,9 +68,9 @@ fun HojaAbonos(
             Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Abonos para $nombrePlanta", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("Fertilizantes para $nombrePlanta", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             Text(
-                "Hacen crecer a tu planta más rápido. Solo puedes usar un abono al día por planta.",
+                "Hacen crecer a tu planta más rápido. Solo puedes usar un fertilizante al día por planta. El reforzado también revive una planta muerta.",
                 fontSize = 13.sp,
                 color = TextSecondary
             )
@@ -86,7 +86,7 @@ fun HojaAbonos(
                 }
             }
             if (abonos.isEmpty()) {
-                Text("No hay abonos disponibles por ahora.", fontSize = 14.sp, color = TextSecondary)
+                Text("No hay fertilizantes disponibles por ahora.", fontSize = 14.sp, color = TextSecondary)
             }
             abonos.forEach { abono -> TarjetaAbonoInventario(abono, usando = usandoId == abono.idItem, onUsar = { onUsar(abono) }) }
             TextButton(onClick = onTienda, modifier = Modifier.fillMaxWidth()) {

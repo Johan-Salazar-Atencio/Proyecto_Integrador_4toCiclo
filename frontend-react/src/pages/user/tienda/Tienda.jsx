@@ -76,7 +76,7 @@ export default function Tienda() {
       const ahora = inventario?.abonos?.find((a) => a.idItem === abono.id)?.cantidad
       avisar(`Compraste «${abono.nombre}».${ahora != null ? ` Ahora tienes ${ahora}.` : ''} Úsalo desde tu jardín`)
     } catch (err) {
-      avisar(err.estado === 402 ? 'No te alcanzan las hojas.' : err.message || 'No se pudo comprar el abono.')
+      avisar(err.estado === 402 ? 'No te alcanzan las hojas.' : err.message || 'No se pudo comprar el fertilizante.')
     } finally {
       setComprandoId(null)
       setOcupado(false)
@@ -127,7 +127,7 @@ export default function Tienda() {
       </header>
 
       <div className="tienda-segmentos" role="tablist">
-        {[['MACETA', 'Macetas'], ['INVERNADERO', 'Invernaderos'], ['FONDO', 'Fondos'], ['ABONO', 'Abono']].map(([clave, texto]) => (
+        {[['MACETA', 'Macetas'], ['INVERNADERO', 'Invernaderos'], ['FONDO', 'Fondos'], ['ABONO', 'Fertilizante']].map(([clave, texto]) => (
           <button key={clave} role="tab" aria-selected={pestana === clave} className={pestana === clave ? 'activa' : ''} onClick={() => setPestana(clave)}>{texto}</button>
         ))}
       </div>
@@ -206,10 +206,10 @@ export default function Tienda() {
 
       {pestana === 'ABONO' && (
         abonos.length === 0 ? (
-          <p className="historial-vacio">El abono no está disponible por ahora.</p>
+          <p className="historial-vacio">Los fertilizantes no están disponibles por ahora.</p>
         ) : (
           <>
-            <p className="tienda-nota">Compra abonos y se suman a tu contador. Los usas desde tu <Link to={RUTAS.JARDIN}>jardín</Link>: máximo un abono al día por planta.</p>
+            <p className="tienda-nota">Compra fertilizantes y se suman a tu contador. Los usas desde tu <Link to={RUTAS.JARDIN}>jardín</Link>: máximo uno al día por planta. El reforzado también revive una planta muerta.</p>
             <div className="tienda-grilla">
               {abonos.map((a) => {
                 const { color } = estiloAbono(a.codigo)

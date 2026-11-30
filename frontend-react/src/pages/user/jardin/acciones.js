@@ -6,9 +6,18 @@ export const ACCIONES = {
   ABONAR: { texto: 'Abonar', icono: '🌿', pista: '+10%', campo: 'healthPercent' },
 }
 
-// En recuperacion el abono rinde mucho mas (ABONO_RECUPERACION, ajustable por el admin): no se promete un numero
-export const pistaDe = (clave, planta) =>
-  clave === 'ABONAR' && planta.enRecuperacion ? 'Recupera' : ACCIONES[clave].pista
+// En recuperacion el abono rinde mucho mas (ABONO_RECUPERACION, ajustable por el admin): no se promete un numero.
+// Abonar tiene un cupo diario por planta (ABONOS_POR_DIA): se muestra cuantos quedan
+export function pistaDe(clave, planta) {
+  if (clave !== 'ABONAR') return ACCIONES[clave].pista
+  const base = planta.enRecuperacion ? 'Recupera' : ACCIONES.ABONAR.pista
+  const quedan = planta.abonosRestantes
+  if (quedan == null) return base
+  return quedan > 0 ? `${base} · quedan ${quedan}` : 'Mañana más'
+}
+
+// Sin cupo de abonos hoy: el boton se desactiva
+export const sinCupo = (clave, planta) => clave === 'ABONAR' && planta.abonosRestantes === 0
 
 // Aviso tras un cuidado: si ya estaba al 100 % no sirvio de nada
 export function mensajeCuidado(antes, despues, accion) {

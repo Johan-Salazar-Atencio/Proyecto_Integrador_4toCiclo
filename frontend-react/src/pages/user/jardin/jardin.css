@@ -84,6 +84,8 @@
 .jardin-muerta p { color: var(--texto-suave); font-size: 0.9rem; }
 .jardin-revivir { padding: 12px; border: 0; border-radius: var(--radio); background: var(--primario); color: var(--sobre-primario); font: inherit; font-weight: 800; cursor: pointer; }
 .jardin-revivir:disabled { opacity: 0.6; cursor: wait; }
+.jardin-revivir-fertilizante { background: var(--superficie-2); color: var(--texto); border: 2px solid #9333EA; }
+.jardin-revivir-nota { color: var(--texto-suave); text-align: center; }
 .jardin-resguardo { position: absolute; left: 3%; bottom: 3%; z-index: 2; padding: 5px 11px; background: color-mix(in srgb, var(--superficie) 90%, transparent); border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: var(--primario); }
 .jardin-escudo { position: absolute; left: 50%; top: 40%; z-index: 4; font-size: 4rem; animation: escudo-crece 1.2s ease-out both; pointer-events: none; }
 @keyframes escudo-crece { from { transform: translate(-50%, -50%) scale(0.3); opacity: 1; } to { transform: translate(-50%, -50%) scale(2.4); opacity: 0; } }

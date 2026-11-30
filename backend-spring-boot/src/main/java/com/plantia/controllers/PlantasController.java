@@ -108,9 +108,10 @@ public class PlantasController {
     }
 
     /**
-     * Usa un abono del inventario en la planta: descuenta 1 y suma medio dia, 1 o 3 dias de crecimiento segun el abono.
-     * Body: { "idItem": n } (400 si falta). 409 si no le quedan de ese tipo, ya uso un abono hoy con esta planta, esta
-     * en el baul, muerta o marchita, o ya crecio del todo. Responde la planta actualizada.
+     * Usa un fertilizante del inventario en la planta: descuenta 1 y suma medio dia, 1 o 3 dias de crecimiento segun el
+     * tipo; el reforzado ademas revive una planta muerta. Body: { "idItem": n } (400 si falta). 409 si no le quedan de
+     * ese tipo, ya uso uno hoy con esta planta, esta en el baul, marchita, muerta (con otro que no sea el reforzado) o
+     * ya crecio del todo. Responde la planta actualizada.
      * {@code /abono-tienda} es el nombre antiguo y hace lo mismo (ya no compra).
      */
     @PostMapping({"/{id}/abono", "/{id}/abono-tienda"})

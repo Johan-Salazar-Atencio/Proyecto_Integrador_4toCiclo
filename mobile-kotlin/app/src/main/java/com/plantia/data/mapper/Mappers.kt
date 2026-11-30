@@ -123,6 +123,7 @@ fun PlantSummaryDto.toDomain(): PlantSummary = PlantSummary(
     costoRevivir = costoRevivir,
     enBaul = enBaul,
     macetaCodigo = macetaCodigo.ifBlank { "TERRACOTA" },
+    abonosRestantes = abonosRestantes?.coerceAtLeast(0),
     yaEnJardin = yaEnJardin
 )
 

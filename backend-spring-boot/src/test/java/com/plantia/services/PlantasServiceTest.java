@@ -443,6 +443,43 @@ class PlantasServiceTest {
     }
 
     @Test
+    void abonarTieneUnTopeDeTresVecesAlDiaPorPlanta() {
+        PlantaUsuario p = plantaRepo.findById(10).get();
+        p.setSaludPorcentaje(30);
+
+        assertThat(service.cuidar(DUENO, 10, "ABONAR").abonosRestantes()).isEqualTo(2);
+        service.cuidar(DUENO, 10, "ABONAR");
+        assertThat(service.cuidar(DUENO, 10, "ABONAR").abonosRestantes()).isZero();
+        assertThat(p.getSaludPorcentaje()).isEqualTo(60);
+
+        assertThatThrownBy(() -> service.cuidar(DUENO, 10, "ABONAR"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(p.getSaludPorcentaje()).isEqualTo(60);
+    }
+
+    @Test
+    void elTopeDeAbonosSeReiniciaAlDiaSiguiente() {
+        PlantaUsuario p = plantaRepo.findById(10).get();
+        p.setSaludPorcentaje(30);
+        p.setDiaAbonos(java.time.LocalDate.now().minusDays(1));
+        p.setAbonosHoy(3);
+
+        var dto = service.cuidar(DUENO, 10, "ABONAR");
+
+        assertThat(p.getSaludPorcentaje()).isEqualTo(40);
+        assertThat(dto.abonosRestantes()).isEqualTo(2);
+    }
+
+    @Test
+    void abonarUnaPlantaAlCienNoGastaElCupo() {
+        PlantaUsuario p = plantaRepo.findById(10).get();
+        p.setSaludPorcentaje(100);
+
+        assertThat(service.cuidar(DUENO, 10, "ABONAR").abonosRestantes()).isEqualTo(3);
+    }
+
+    @Test
     void noSePuedeCuidarUnaPlantaMuerta() {
         muerta();
 

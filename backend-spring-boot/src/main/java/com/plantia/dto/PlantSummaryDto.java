@@ -42,8 +42,22 @@ public record PlantSummaryDto(
         /** XP y nivel ganados con la accion (digitalizar, cuidar); no se envia en las consultas. */
         @JsonInclude(JsonInclude.Include.NON_NULL) ProgresoDto progreso,
         /** true solo al digitalizar una especie que ya estaba en el jardin: no se reinicio (QA-04); la app lo avisa. */
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean yaEnJardin
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean yaEnJardin,
+        /** Veces que aun se puede usar "Abonar" hoy en esta planta; no se envia si no se calculo. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) Integer abonosRestantes
 ) {
+    /** Sin abonos restantes calculados (constructor anterior, se conserva por compatibilidad). */
+    public PlantSummaryDto(String name, String species, int healthPercent, int humidityPercent,
+                           int lightPercent, String lastWatered, String imageUrl, Integer id,
+                           int crecimiento, Map<String, Object> apariencia, String fotoUrl,
+                           boolean activa, boolean refugiada, int diasCuidados, int diasTotales, String fase,
+                           boolean enRecuperacion, Long recuperacionSegundos, String golpeTipo, Integer costoRevivir,
+                           boolean enBaul, String macetaCodigo, ProgresoDto progreso, Boolean yaEnJardin) {
+        this(name, species, healthPercent, humidityPercent, lightPercent, lastWatered, imageUrl, id, crecimiento,
+                apariencia, fotoUrl, activa, refugiada, diasCuidados, diasTotales, fase, enRecuperacion,
+                recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, yaEnJardin, null);
+    }
+
     /** Sin aviso de "ya en el jardin" (todas las respuestas menos re-digitalizar). */
     public PlantSummaryDto(String name, String species, int healthPercent, int humidityPercent,
                            int lightPercent, String lastWatered, String imageUrl, Integer id,
@@ -77,12 +91,21 @@ public record PlantSummaryDto(
     public PlantSummaryDto conProgreso(ProgresoDto progreso) {
         return new PlantSummaryDto(name, species, healthPercent, humidityPercent, lightPercent, lastWatered,
                 imageUrl, id, crecimiento, apariencia, fotoUrl, activa, refugiada, diasCuidados, diasTotales, fase,
-                enRecuperacion, recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, yaEnJardin);
+                enRecuperacion, recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, yaEnJardin,
+                abonosRestantes);
     }
 
     public PlantSummaryDto conYaEnJardin() {
         return new PlantSummaryDto(name, species, healthPercent, humidityPercent, lightPercent, lastWatered,
                 imageUrl, id, crecimiento, apariencia, fotoUrl, activa, refugiada, diasCuidados, diasTotales, fase,
-                enRecuperacion, recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, true);
+                enRecuperacion, recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, true,
+                abonosRestantes);
+    }
+
+    public PlantSummaryDto conAbonosRestantes(Integer restantes) {
+        return new PlantSummaryDto(name, species, healthPercent, humidityPercent, lightPercent, lastWatered,
+                imageUrl, id, crecimiento, apariencia, fotoUrl, activa, refugiada, diasCuidados, diasTotales, fase,
+                enRecuperacion, recuperacionSegundos, golpeTipo, costoRevivir, enBaul, macetaCodigo, progreso, yaEnJardin,
+                restantes);
     }
 }

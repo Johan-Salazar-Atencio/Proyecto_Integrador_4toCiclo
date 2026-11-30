@@ -6,6 +6,7 @@ import com.plantia.ui.theme.Abono
 
 import com.plantia.ui.theme.SobrePrimario
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import com.plantia.ui.theme.FondoDegradado
 import com.plantia.ui.components.brilloTarjeta
@@ -47,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -116,6 +118,21 @@ internal fun estadoAnimo(planta: PlantSummary): String = when {
     planta.healthPercent >= 40 -> "Regular"
     else -> "Triste"
 }
+
+/**
+ * Pista bajo cada cuidado (igual que pistaDe de la web): el abono en recuperacion "Recupera" (rinde mucho mas que
+ * +10 %) y, con el tope diario, cuantas veces quedan hoy.
+ */
+internal fun pistaCuidado(accion: AccionCuidado, planta: PlantSummary): String {
+    if (accion != AccionCuidado.ABONAR) return accion.pista
+    val base = if (planta.enRecuperacion) "Recupera" else accion.pista
+    val quedan = planta.abonosRestantes ?: return base
+    return if (quedan > 0) "$base · quedan $quedan" else "Mañana más"
+}
+
+/** Sin cupo de abonos hoy: el boton se apaga. */
+internal fun sinCupo(accion: AccionCuidado, planta: PlantSummary): Boolean =
+    accion == AccionCuidado.ABONAR && planta.abonosRestantes == 0
 
 /**
  * Consejo segun la necesidad mas baja; si todo va bien, un mensaje positivo.
@@ -295,6 +312,14 @@ fun VirtualGardenScreen(
                         }
                     },
                     onAbonos = viewModel::abrirAbonos,
+                    onUsarAbono = { abono ->
+                        viewModel.usarAbono(abono) { mensaje ->
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                snackbar.showSnackbar(mensaje)
+                            }
+                        }
+                    },
                     onRenombrar = { apodo ->
                         viewModel.renombrar(apodo) { mensaje ->
                             scope.launch {
@@ -333,8 +358,10 @@ internal fun JardinContenido(
     /** Efectos: escudo al prevenir el evento y golpe del evento sobre la planta (ver PlantFrame). */
     efectoProteccion: Int = 0,
     arrasando: Boolean = false,
-    /** Abre la hoja para elegir el abono (medio dia, 1 dia, 3 dias). */
+    /** Abre la hoja para elegir el fertilizante (medio dia, 1 dia, 3 dias). */
     onAbonos: () -> Unit = {},
+    /** Usa un fertilizante directo (el reforzado revive a una planta muerta). */
+    onUsarAbono: (AbonoInventario) -> Unit = {},
     /** Cambia el apodo de la planta; null = no se ofrece editarlo. */
     onRenombrar: ((String) -> Unit)? = null,
     onTienda: () -> Unit = {},
@@ -382,7 +409,7 @@ internal fun JardinContenido(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 EncabezadoPlanta(planta, onRenombrar)
-                CuerpoJardin(planta, evento, previniendo, onPrevenir, abonos.isNotEmpty(), onAbonos, onTienda, reviviendo, onRevivir, onCuidar)
+                CuerpoJardin(planta, evento, previniendo, onPrevenir, abonos, onAbonos, onTienda, reviviendo, onRevivir, onUsarAbono, onCuidar)
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -413,7 +440,7 @@ internal fun JardinContenido(
                 macetaCodigo = planta.macetaCodigo,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f)
             )
-            CuerpoJardin(planta, evento, previniendo, onPrevenir, abonos.isNotEmpty(), onAbonos, onTienda, reviviendo, onRevivir, onCuidar)
+            CuerpoJardin(planta, evento, previniendo, onPrevenir, abonos, onAbonos, onTienda, reviviendo, onRevivir, onUsarAbono, onCuidar)
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -429,22 +456,25 @@ private fun ColumnScope.CuerpoJardin(
     evento: WeatherAlert?,
     previniendo: Boolean,
     onPrevenir: () -> Unit,
-    hayAbonos: Boolean,
+    abonos: List<AbonoInventario>,
     onAbonos: () -> Unit,
     onTienda: () -> Unit,
     reviviendo: Boolean,
     onRevivir: () -> Unit,
+    onUsarAbono: (AbonoInventario) -> Unit,
     onCuidar: (AccionCuidado) -> Unit
 ) {
     if (planta.muerta) {
-        TarjetaMuerta(planta, reviviendo, onRevivir)
+        // El fertilizante reforzado tambien la revive, sin pagar hojas
+        val reforzado = abonos.firstOrNull { it.codigo == "ABONO_3" && it.cantidad > 0 }
+        TarjetaMuerta(planta, reviviendo, onRevivir, reforzado, onUsarAbono)
         TextButton(onClick = onTienda, modifier = Modifier.fillMaxWidth()) { Text("🛒 Ir a la tienda", color = GreenDark, fontWeight = FontWeight.Bold) }
         return
     }
     if (planta.enRecuperacion) TarjetaRecuperacion(planta)
     TarjetaVital(planta)
     TarjetaAcciones(planta, evento, previniendo, onPrevenir, onCuidar)
-    TarjetaAbono(hayAbonos, onAbonos, onTienda)
+    TarjetaAbono(abonos.isNotEmpty(), onAbonos, onTienda)
     TarjetaConsejo(consejo(planta))
 }
 
@@ -479,7 +509,13 @@ private fun TarjetaRecuperacion(planta: PlantSummary) {
 
 /** La planta murio por no abonarla a tiempo: se puede revivir a cambio de hojas. */
 @Composable
-private fun TarjetaMuerta(planta: PlantSummary, reviviendo: Boolean, onRevivir: () -> Unit) {
+private fun TarjetaMuerta(
+    planta: PlantSummary,
+    reviviendo: Boolean,
+    onRevivir: () -> Unit,
+    reforzado: AbonoInventario?,
+    onUsarAbono: (AbonoInventario) -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -508,6 +544,30 @@ private fun TarjetaMuerta(planta: PlantSummary, reviviendo: Boolean, onRevivir: 
                     },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (reforzado != null) {
+                OutlinedButton(
+                    onClick = { onUsarAbono(reforzado) },
+                    enabled = !reviviendo,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(2.dp, Color(0xFF9333EA))
+                ) {
+                    Text(
+                        "Revivir con ${reforzado.nombre} · Tienes ${reforzado.cantidad}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary
+                    )
+                }
+            } else {
+                Text(
+                    "También la revive un fertilizante reforzado de la tienda.",
+                    fontSize = 12.sp,
+                    color = TextSecondary,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -607,8 +667,8 @@ private fun TarjetaAcciones(
         Text("Cuidados", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // El abono es especial (se compra en la tienda): aqui solo se ofrece para recuperar una planta golpeada
-            AccionCuidado.entries.filter { it != AccionCuidado.ABONAR || planta.enRecuperacion }.forEach { accion ->
+            // Los tres cuidados siempre, como en la web; Abonar tiene un tope diario por planta
+            AccionCuidado.entries.forEach { accion ->
                 val (icono, color) = when (accion) {
                     AccionCuidado.REGAR -> Icons.Filled.WaterDrop to ColorAgua
                     AccionCuidado.SOL -> Icons.Filled.WbSunny to ColorLuz
@@ -616,7 +676,8 @@ private fun TarjetaAcciones(
                 }
                 CareActionButton(
                     etiqueta = accion.etiqueta,
-                    pista = if (accion == AccionCuidado.ABONAR && planta.enRecuperacion) "Recupera" else accion.pista,
+                    pista = pistaCuidado(accion, planta),
+                    habilitado = !sinCupo(accion, planta),
                     icono = icono,
                     colorIcono = SobrePrimario,
                     colorFondo = color,
@@ -662,7 +723,7 @@ private fun BotonPrevenir(protegida: Boolean, previniendo: Boolean, onPrevenir: 
     }
 }
 
-/** Abono: un articulo especial de la tienda (medio dia, 1 dia o 3 dias de crecimiento); abre la hoja para elegirlo. */
+/** Fertilizante: un articulo especial de la tienda (medio dia, 1 dia o 3 dias de crecimiento); abre la hoja para elegirlo. */
 @Composable
 private fun TarjetaAbono(hayAbonos: Boolean, onAbonos: () -> Unit, onTienda: () -> Unit) {
     if (hayAbonos) {
@@ -673,8 +734,8 @@ private fun TarjetaAbono(hayAbonos: Boolean, onAbonos: () -> Unit, onTienda: () 
             colors = CardDefaults.cardColors(containerColor = GreenLight)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("🌿 Abonar a mi planta", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                Text("Elige un abono y hazla crecer más rápido", fontSize = 12.sp, color = GreenDark, fontWeight = FontWeight.SemiBold)
+                Text("🌿 Fertilizar a mi planta", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                Text("Elige un fertilizante y hazla crecer más rápido", fontSize = 12.sp, color = GreenDark, fontWeight = FontWeight.SemiBold)
             }
         }
     }

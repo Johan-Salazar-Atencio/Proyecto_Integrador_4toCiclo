@@ -76,6 +76,8 @@ data class PlantSummaryDto(
     val costoRevivir: Int? = null,
     val enBaul: Boolean = false,
     val macetaCodigo: String = "TERRACOTA",
+    /** Veces que aun se puede usar "Abonar" hoy en esta planta; null si el servidor no lo manda. */
+    val abonosRestantes: Int? = null,
     /** XP y logros ganados con la accion (digitalizar, cuidar); solo llega en esas respuestas. */
     val progreso: ProgresoDto? = null,
     /** true al digitalizar una especie que ya estaba en el jardin: el servidor no la reinicio (QA-04). */

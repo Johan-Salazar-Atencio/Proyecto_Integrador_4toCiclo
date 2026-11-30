@@ -14,6 +14,7 @@ public class ParametrosJuego {
     public static final String ABONO_RECUPERACION = "ABONO_RECUPERACION";
     public static final String SALUD_REVIVIDA = "SALUD_REVIVIDA";
     public static final String MAX_PLANTAS_ACTIVAS = "MAX_PLANTAS_ACTIVAS";
+    public static final String ABONOS_POR_DIA = "ABONOS_POR_DIA";
 
     private final ParametroJuegoRepository repo;
 
@@ -35,6 +36,11 @@ public class ParametrosJuego {
 
     public int abonoRecuperacion() {
         return valor(ABONO_RECUPERACION, 45);
+    }
+
+    /** Veces al dia que se puede usar el cuidado "Abonar" en una misma planta. */
+    public int abonosPorDia() {
+        return valor(ABONOS_POR_DIA, 3);
     }
 
     public int saludRevivida() {
