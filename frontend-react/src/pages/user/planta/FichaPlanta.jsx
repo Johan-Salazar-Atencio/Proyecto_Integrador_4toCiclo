@@ -137,7 +137,7 @@ export default function FichaPlanta({ resultado, mostrarGuardar = true, mostrarA
               <h2 className="seccion-titulo">Cómo cuidarla</h2>
               <div className="ficha-guia">
                 {cuidados.map((c) => (
-                  <TarjetaCuidado key={c.id || c.tipo} cuidado={c} idCatalogo={resultado.idCatalogo} conTarea={mostrarAcciones && Boolean(resultado.idCatalogo)} />
+                  <TarjetaCuidado key={c.id || c.tipo} cuidado={c} />
                 ))}
               </div>
             </section>

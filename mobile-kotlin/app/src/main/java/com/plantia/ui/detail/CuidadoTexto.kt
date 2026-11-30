@@ -1,8 +1,6 @@
 package com.plantia.ui.detail
 
-import java.util.Calendar
-
-// Del consejo de un cuidado (texto de la IA) a lo que muestra el reverso de su tarjeta, y el "lo hice hoy".
+// Del consejo de un cuidado (texto de la IA) a lo que muestra el reverso de su tarjeta.
 // Mismas reglas que cuidadoTexto.js de la web; sin Android, para probarlo en pruebas unitarias.
 
 private val CORTE_FRASE = Regex("(?<=[.!?])\\s+(?=[A-ZÁÉÍÓÚÑ¿¡])")
@@ -32,13 +30,3 @@ fun datoRapido(texto: String?): String? {
     }
     return null
 }
-
-// "Lo hice hoy": se recuerda en este telefono (por especie y tipo de cuidado) hasta que cambia el dia
-fun claveHecho(idCatalogo: Int, tipo: String?): String = "plantia:cuidado:$idCatalogo:${tipo.orEmpty().uppercase()}"
-
-fun hoy(fecha: Calendar = Calendar.getInstance()): String =
-    "%04d-%02d-%02d".format(fecha.get(Calendar.YEAR), fecha.get(Calendar.MONTH) + 1, fecha.get(Calendar.DAY_OF_MONTH))
-
-/** true si [clave] se marco hoy. [leer] devuelve lo guardado (o lanza si no hay almacenamiento). */
-fun hechoHoy(leer: (String) -> String?, clave: String, dia: String = hoy()): Boolean =
-    runCatching { leer(clave) == dia }.getOrDefault(false)

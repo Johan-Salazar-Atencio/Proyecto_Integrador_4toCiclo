@@ -7,7 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Calendar
 
 /** Mismos casos que cuidadoTexto.test.js de la web, mas la paridad pixel a pixel de los iconos. */
 class CuidadoTarjetaTest {
@@ -34,22 +33,6 @@ class CuidadoTarjetaTest {
         assertEquals("2 cm", datoRapido("Regar cuando los primeros 2 cm del sustrato estén secos."))
         assertEquals("cada 7 días", datoRapido("Riega cada 7 días en verano."))
         assertNull(datoRapido("Aplica fertilizante rico en fósforo y potasio."))
-    }
-
-    @Test
-    fun lo_hice_hoy_dura_solo_el_dia_en_que_se_marco() {
-        val datos = mutableMapOf<String, String>()
-        val clave = claveHecho(14, "riego")
-        assertEquals("plantia:cuidado:14:RIEGO", clave)
-        val lunes = hoy(Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 23, 9, 0) })
-        val martes = hoy(Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 24, 9, 0) })
-        assertEquals("2026-11-23", lunes)
-        assertFalse(hechoHoy({ datos[it] }, clave, lunes))
-        datos[clave] = lunes
-        assertTrue(hechoHoy({ datos[it] }, clave, lunes))
-        assertFalse(hechoHoy({ datos[it] }, clave, martes))
-        // Sin almacenamiento (o si lanza) no rompe
-        assertFalse(hechoHoy({ throw IllegalStateException("bloqueado") }, clave, lunes))
     }
 
     @Test

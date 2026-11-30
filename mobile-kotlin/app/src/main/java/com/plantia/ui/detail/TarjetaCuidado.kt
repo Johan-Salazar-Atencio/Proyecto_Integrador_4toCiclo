@@ -1,18 +1,13 @@
 package com.plantia.ui.detail
 
-import android.content.Context
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -39,12 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -63,8 +55,6 @@ import com.plantia.ui.theme.DividerColor
 import com.plantia.ui.theme.GreenLight
 import com.plantia.ui.theme.Primario
 import com.plantia.ui.theme.RojoClaro
-import com.plantia.ui.theme.SobrePrimario
-import com.plantia.ui.theme.SuperficieElevada
 import com.plantia.ui.theme.SurfaceWhite
 import com.plantia.ui.theme.TextPrimary
 import com.plantia.ui.theme.TextSecondary
@@ -85,14 +75,9 @@ internal fun estiloCuidado(tipo: String?): EstiloCuidado = when (tipo?.uppercase
 }
 
 private const val MS_ICONO = 140L
-private const val MS_CELEBRA = 900L
 private const val MS_TOCADA = 1_600L
-private const val PREFS_HECHOS = "plantia_cuidados_hechos"
 private val LIMA = Color(0xFFA3E635)
 private val SOBRE_LIMA = Color(0xFF10231A)
-
-/** Chispas pixel al marcar como hecho: hacia donde sale cada una (en dp), como .cuidado-chispas de la web. */
-private val CHISPAS = listOf(-26 to -22, 0 to -34, 26 to -24, 38 to -2, -36 to 0, 18 to 16, -18 to 16, 48 to -30)
 
 /** Icono del cuidado en pixel art (16x16 a escala entera); se anima mientras [activo]. */
 @Composable
@@ -126,10 +111,10 @@ private fun IconoCuidado(tipo: String?, activo: Boolean, fondo: Color, reducido:
 /**
  * Un cuidado de la ficha, interactivo (igual que TarjetaCuidado.jsx de la web):
  * - al tocarla se eleva, su icono pixel cobra vida y se voltea: el consejo en pasos y su dato rapido;
- * - "Lo hice hoy" la marca como hecha (se recuerda en este telefono hasta manana). Solo si [conTarea].
+ * (Sin "Lo hice hoy": la ficha es de una planta escaneada, que el jugador quiza ni digitalice.)
  */
 @Composable
-internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, idCatalogo: Int?, conTarea: Boolean, modifier: Modifier = Modifier) {
+internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, modifier: Modifier = Modifier) {
     val estilo = estiloCuidado(cuidado.tipo)
     val texto = cuidado.contenido.orEmpty().trim()
     val titulo = cuidado.titulo?.takeIf { it.isNotBlank() && it != estilo.texto } ?: estilo.texto
@@ -137,27 +122,14 @@ internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, idCatalogo: Int?, conTar
     val dato = remember(texto) { datoRapido(texto) }
     val reducido = animacionesQuitadas()
 
-    val contexto = LocalContext.current
-    val prefs = remember(contexto) { contexto.getSharedPreferences(PREFS_HECHOS, Context.MODE_PRIVATE) }
-    val clave = idCatalogo?.let { claveHecho(it, cuidado.tipo) }
-    var hecho by remember(clave) { mutableStateOf(clave != null && hechoHoy({ prefs.getString(it, null) }, clave)) }
-
     var volteada by remember { mutableStateOf(false) }
     var tocada by remember { mutableIntStateOf(0) }
     var activoPorToque by remember { mutableStateOf(false) }
-    var celebra by remember { mutableIntStateOf(0) }
-    var celebrando by remember { mutableStateOf(false) }
     LaunchedEffect(tocada) {
         if (tocada == 0) return@LaunchedEffect
         activoPorToque = true
         delay(MS_TOCADA)
         activoPorToque = false
-    }
-    LaunchedEffect(celebra) {
-        if (celebra == 0) return@LaunchedEffect
-        celebrando = true
-        delay(MS_CELEBRA)
-        celebrando = false
     }
 
     val interaccion = remember { MutableInteractionSource() }
@@ -175,7 +147,7 @@ internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, idCatalogo: Int?, conTar
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            border = BorderStroke(1.dp, if (hecho) Primario.copy(alpha = 0.6f) else DividerColor),
+            border = BorderStroke(1.dp, DividerColor),
             elevation = CardDefaults.cardElevation(defaultElevation = if (presionada) 6.dp else 0.dp)
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -198,7 +170,7 @@ internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, idCatalogo: Int?, conTar
                         }
                 ) {
                     Frente(
-                        estilo, titulo, texto, cuidado.tipo, activo = presionada || activoPorToque || celebrando, reducido = reducido,
+                        estilo, titulo, texto, cuidado.tipo, activo = presionada || activoPorToque, reducido = reducido,
                         modifier = Modifier
                             .graphicsLayer { alpha = if (alFrente) 1f else 0f }
                             .then(if (alFrente) Modifier else Modifier.clearAndSetSemantics { })
@@ -213,21 +185,8 @@ internal fun TarjetaCuidado(cuidado: CuidadoSeccionDto, idCatalogo: Int?, conTar
                             .then(if (alFrente) Modifier.clearAndSetSemantics { } else Modifier)
                     )
                 }
-                if (conTarea) {
-                    BotonHecho(hecho, celebrando, reducido) {
-                        val nuevo = !hecho
-                        hecho = nuevo
-                        if (clave != null) {
-                            runCatching {
-                                prefs.edit().apply { if (nuevo) putString(clave, hoy()) else remove(clave) }.apply()
-                            }
-                        }
-                        if (nuevo) celebra++
-                    }
-                }
             }
         }
-        if (celebrando && !reducido) Chispas(celebra, Modifier.matchParentSize())
     }
 }
 
@@ -290,60 +249,5 @@ private fun Etiqueta(texto: String) {
 private fun Pista(texto: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Text(texto, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Primario)
-    }
-}
-
-@Composable
-private fun BotonHecho(hecho: Boolean, celebrando: Boolean, reducido: Boolean, onCambiar: () -> Unit) {
-    // El check da un saltito al marcarlo
-    val escala = remember { Animatable(1f) }
-    LaunchedEffect(celebrando) {
-        if (celebrando && !reducido) {
-            escala.snapTo(0.4f)
-            escala.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
-        }
-    }
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(if (hecho) Primario.copy(alpha = 0.14f) else SuperficieElevada)
-            .border(1.dp, if (hecho) Primario else DividerColor, CircleShape)
-            .toggleable(value = hecho, role = Role.Checkbox, onValueChange = { onCambiar() })
-            .padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            Modifier
-                .size(20.dp)
-                .scale(escala.value)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (hecho) Primario else Color.Transparent)
-                .border(2.dp, Primario, RoundedCornerShape(6.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (hecho) Text("✓", color = SobrePrimario, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Text(if (hecho) "¡Hecho hoy!" else "Lo hice hoy", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
-    }
-}
-
-/** Ocho chispas cuadradas (lima y amarillo) que salen del boton y se apagan en 0,8 s. */
-@Composable
-private fun Chispas(serie: Int, modifier: Modifier) {
-    val avance = remember(serie) { Animatable(0f) }
-    LaunchedEffect(serie) { avance.animateTo(1f, tween(800, easing = LinearOutSlowInEasing)) }
-    Canvas(modifier) {
-        val origen = Offset(30.dp.toPx(), size.height - 26.dp.toPx())
-        val lado = 5.dp.toPx()
-        val t = avance.value
-        CHISPAS.forEachIndexed { i, (dx, dy) ->
-            drawRect(
-                color = if (i % 2 == 1) Color(0xFFFFD866) else LIMA,
-                topLeft = Offset(origen.x + dx.dp.toPx() * t, origen.y + dy.dp.toPx() * t),
-                size = Size(lado, lado),
-                alpha = 1f - t
-            )
-        }
     }
 }

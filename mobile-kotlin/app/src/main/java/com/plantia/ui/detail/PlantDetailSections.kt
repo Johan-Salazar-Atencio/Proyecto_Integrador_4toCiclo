@@ -212,7 +212,7 @@ internal fun Informacion(resultado: ScanResultDto, fallida: Boolean, onReintenta
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Cómo cuidarla", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             tarjetas.forEach { c ->
-                TarjetaCuidado(c, idCatalogo = resultado.idCatalogo, conTarea = resultado.idCatalogo != null)
+                TarjetaCuidado(c)
             }
         }
     }

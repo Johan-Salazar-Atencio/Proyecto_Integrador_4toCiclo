@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { claveHecho, datoRapido, hechoHoy, hoy, marcarHecho, pasosDe } from './cuidadoTexto.js'
+import { datoRapido, pasosDe } from './cuidadoTexto.js'
 import { FOTOGRAMAS_ICONO, LADO_ICONO, pixelesCuidado } from './cuidadoSprites.js'
 
 test('parte el consejo en pasos por frase', () => {
@@ -20,25 +20,6 @@ test('saca el dato rapido de los consejos de la ficha', () => {
   assert.match(datoRapido('Con un pH ligeramente ácido a neutro (6.0 a 6.8).'), /^pH.*6\.0 a 6\.8$/)
   assert.equal(datoRapido('Regar cuando los primeros 2 cm del sustrato estén secos.'), '2 cm')
   assert.equal(datoRapido('Aplica fertilizante rico en fósforo y potasio.'), null)
-})
-
-test('lo hice hoy dura solo el dia en que se marco', () => {
-  const datos = new Map()
-  const almacen = { getItem: (k) => datos.get(k) ?? null, setItem: (k, v) => datos.set(k, v), removeItem: (k) => datos.delete(k) }
-  const clave = claveHecho(14, 'riego')
-  assert.equal(clave, 'plantia:cuidado:14:RIEGO')
-  const lunes = new Date(2026, 10, 23, 9)
-  const martes = new Date(2026, 10, 24, 9)
-  assert.equal(hoy(lunes), '2026-11-23')
-  assert.equal(hechoHoy(almacen, clave, lunes), false)
-  marcarHecho(almacen, clave, true, lunes)
-  assert.equal(hechoHoy(almacen, clave, lunes), true)
-  assert.equal(hechoHoy(almacen, clave, martes), false)
-  marcarHecho(almacen, clave, false, lunes)
-  assert.equal(hechoHoy(almacen, clave, lunes), false)
-  // Sin almacenamiento (o si lanza) no rompe
-  assert.equal(hechoHoy({ getItem: () => { throw new Error('bloqueado') } }, clave), false)
-  assert.doesNotThrow(() => marcarHecho(null, clave, true))
 })
 
 test('cada icono de cuidado tiene pixeles dentro de 16x16 y se anima', () => {

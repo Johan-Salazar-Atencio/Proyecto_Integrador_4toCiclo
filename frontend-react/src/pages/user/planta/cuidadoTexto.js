@@ -1,4 +1,4 @@
-// Del consejo de un cuidado (texto de la IA) a lo que muestra el reverso de su tarjeta, y el "lo hice hoy".
+// Del consejo de un cuidado (texto de la IA) a lo que muestra el reverso de su tarjeta.
 // Sin DOM, para probarlo con `node --test` (cuidadoTexto.test.js).
 
 /** El consejo partido en pasos cortos (una frase por paso, sin el punto final). */
@@ -26,24 +26,4 @@ export function datoRapido(texto) {
     if (m) return m[0].trim().replace(/\($/, '').replace(/\s*\($/, '')
   }
   return null
-}
-
-// "Lo hice hoy": se recuerda en este navegador (por especie y tipo de cuidado) hasta que cambia el dia
-export const claveHecho = (idCatalogo, tipo) => `plantia:cuidado:${idCatalogo}:${String(tipo || '').toUpperCase()}`
-export const hoy = (fecha = new Date()) =>
-  `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
-
-export function hechoHoy(almacen, clave, fecha = new Date()) {
-  try {
-    return almacen?.getItem(clave) === hoy(fecha)
-  } catch {
-    return false
-  }
-}
-
-export function marcarHecho(almacen, clave, hecho, fecha = new Date()) {
-  try {
-    if (hecho) almacen?.setItem(clave, hoy(fecha))
-    else almacen?.removeItem(clave)
-  } catch { /* sin almacenamiento (modo privado): solo dura mientras la pagina esta abierta */ }
 }
