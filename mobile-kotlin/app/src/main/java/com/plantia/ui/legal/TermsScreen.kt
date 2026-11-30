@@ -130,24 +130,6 @@ fun TermsScreen(onBack: () -> Unit = {}) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Aviso de que es un texto de ejemplo.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AmberLight)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Icon(Icons.Filled.Info, contentDescription = null, tint = AmberAlert)
-                Text(
-                    "Texto de ejemplo para un proyecto académico, sin valor legal.",
-                    fontSize = 13.sp,
-                    color = TextPrimary
-                )
-            }
-
             SECCIONES.forEachIndexed { indice, (titulo, texto) ->
                 Seccion(numero = indice + 1, titulo = titulo, texto = texto)
             }

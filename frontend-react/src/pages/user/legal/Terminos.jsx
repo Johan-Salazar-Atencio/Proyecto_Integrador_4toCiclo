@@ -19,7 +19,6 @@ export default function Terminos() {
     <main className="terminos">
       <article className="terminos-tarjeta aparece">
         <h1>Términos y privacidad</h1>
-        <p className="terminos-aviso">Texto de ejemplo para un proyecto académico, sin valor legal.</p>
 
         <ol>
           {SECCIONES.map(([titulo, texto]) => (
