@@ -29,3 +29,6 @@ frontend-react/dist/
 
 # --- Archivos subidos (fotos de escaneo) ---
 backend-spring-boot/storage/
+
+# Direccion del tunel de Cloudflare (cambia en cada arranque)
+tunel-url.txt

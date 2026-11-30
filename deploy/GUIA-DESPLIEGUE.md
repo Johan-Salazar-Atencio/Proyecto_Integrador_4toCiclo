@@ -1,5 +1,29 @@
 # Desplegar PlantIA gratis (Oracle Cloud + Vercel)
 
+## Opción rápida: túnel desde tu PC (0 €, para presentaciones)
+
+Publica la PlantIA que corre en tu PC en una dirección `https://xxxx.trycloudflare.com`. No necesita cuenta ni pago.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File iniciar-tunel.ps1
+```
+
+El script hace todo esto:
+- comprueba PostgreSQL;
+- arranca Django, Spring y la web si no estaban encendidos;
+- abre el túnel;
+- comprueba que responde desde internet;
+- deja la dirección en el portapapeles y en `tunel-url.txt`.
+
+Para apagar todo, ejecuta el mismo script con `-Detener`.
+
+- La PC tiene que estar encendida y sin suspenderse mientras alguien use la dirección.
+- La dirección **cambia cada vez** que se reinicia el túnel. La app móvil hay que recompilarla con la nueva dirección:
+  `./gradlew :app:assembleDebug -PapiBaseUrl=https://xxxx.trycloudflare.com/`.
+- Necesita `cloudflared`. Si no está instalado: `winget install --id Cloudflare.cloudflared`.
+
+Para que funcione con la PC apagada, usa el servidor descrito abajo.
+
 | Pieza | Dónde | Coste |
 |---|---|---|
 | Spring + Django + PostgreSQL + Caddy (HTTPS) | Máquina Oracle Cloud "Always Free" con `docker compose` | 0 € |
