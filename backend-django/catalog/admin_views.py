@@ -27,7 +27,7 @@ from rest_framework.views import APIView
 
 from . import eventos_imagen, fondos_imagen
 from .models import (
-    EscaneoHistorial, EventoDesastre, FondoEscena, ItemTienda, Logro, LogroUsuario, Mision, ParametroJuego,
+    CuidadoSeccion, EscaneoHistorial, EventoDesastre, FondoEscena, ItemTienda, Logro, LogroUsuario, Mision, ParametroJuego,
     PlantaCatalogo, PlantaUsuario, Region, RegistroDesastreUsuario, ReglaProgreso, TemaFondo, TipoDesastre, Usuario,
 )
 
@@ -459,8 +459,23 @@ class AdminStatsView(AdminAPIView):
                               "escaneos": por_dia_escaneos.get(d, 0)})
 
         ultimos = []
-        for e in EscaneoHistorial.objects.select_related("id_usuario", "id_catalogo").order_by("-fecha_escaneo")[:8]:
+        recientes = list(EscaneoHistorial.objects.select_related("id_usuario", "id_catalogo").order_by("-fecha_escaneo")[:8])
+        # Toxica si el catalogo lo marca o la IA escribio una seccion de toxicidad (la misma regla que la app movil):
+        # la seccion solo existe cuando la planta es toxica, y a veces el catalogo no tiene marcada la casilla
+        avisos_toxicidad = {
+            s.id_catalogo_id: s.contenido.strip()
+            for s in CuidadoSeccion.objects.filter(
+                tipo="TOXICIDAD", id_catalogo__in=[e.id_catalogo_id for e in recientes if e.id_catalogo_id]
+            ).order_by("-orden")
+            if s.contenido and s.contenido.strip()
+        }
+        for e in recientes:
+            cat = e.id_catalogo
+            aviso = avisos_toxicidad.get(e.id_catalogo_id)
             ultimos.append({
+                # null: sin especie identificada, no se sabe
+                "toxica": (bool(cat.es_toxica_mascotas) or aviso is not None) if cat else None,
+                "toxicidad": aviso,
                 "id": e.id_escaneo,
                 "usuario": e.id_usuario.nombre if e.id_usuario else "Usuario eliminado",
                 "especie": e.id_catalogo.nombre_comun if e.id_catalogo else "Sin identificar",

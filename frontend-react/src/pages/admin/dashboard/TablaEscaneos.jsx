@@ -7,7 +7,10 @@ const hace = (iso) => {
 }
 const nivel = (c) => (c == null ? ['Sin dato', 'var(--texto-suave)'] : c >= 95 ? ['Alta confianza', 'var(--ok)'] : c >= 85 ? ['Media', 'var(--luz)'] : ['Revisar', 'var(--peligro)'])
 
-const COLUMNAS = '78px minmax(0, 1fr) 118px 112px'
+// Toxica para personas o mascotas: la marca del catalogo o la seccion de toxicidad que escribio la IA
+const toxicidad = (t) => (t == null ? ['Sin dato', 'var(--texto-suave)'] : t ? ['☠️ Tóxica', 'var(--peligro)'] : ['Segura', 'var(--ok)'])
+
+const COLUMNAS = '72px minmax(0, 1fr) 100px 92px 104px'
 
 // Ultimos escaneos procesados por la IA (datos reales), como filas con barra de precision y chip de estado
 export default function TablaEscaneos({ escaneos }) {
@@ -18,10 +21,11 @@ export default function TablaEscaneos({ escaneos }) {
   return (
     <div className="dash-tabla" role="table" aria-label="Últimos escaneos">
       <div className="ad-th" role="row" style={{ '--cols': COLUMNAS }}>
-        <span>Cuándo</span><span>Especie</span><span>Precisión IA</span><span>Estado</span>
+        <span>Cuándo</span><span>Especie</span><span>Precisión IA</span><span>Toxicidad</span><span>Estado</span>
       </div>
       {escaneos.map((e) => {
         const [texto, color] = nivel(e.confianza)
+        const [textoTox, colorTox] = toxicidad(e.toxica)
         return (
           <div key={e.id} className="ad-tr" role="row" style={{ '--cols': COLUMNAS }}>
             <small>{hace(e.fecha)}</small>
@@ -33,6 +37,7 @@ export default function TablaEscaneos({ escaneos }) {
               <div className="ad-bar" style={{ '--c': color }}><i style={{ width: `${e.confianza ?? 0}%` }} /></div>
               <small>{e.confianza == null ? '—' : `${Math.round(e.confianza)}%`}</small>
             </div>
+            <span className="ad-chip" style={{ '--c': colorTox }} title={e.toxicidad || undefined}>{textoTox}</span>
             <span className="ad-chip" style={{ '--c': color }}>{texto}</span>
           </div>
         )
