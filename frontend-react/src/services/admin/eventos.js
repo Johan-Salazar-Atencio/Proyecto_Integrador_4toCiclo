@@ -47,10 +47,11 @@ export async function listarEventos() {
     .sort((a, b) => new Date(b.fecha_inicio) - new Date(a.fecha_inicio))
 }
 
-// REAL: crea el evento en la BD (estado ACTIVO). Spring lo muestra al movil/web usuario
-// automaticamente via /api/v1/eventos/activo.
-export async function crearEvento({ tipo, region, severidad, mensaje, horas, minutos }) {
-  const inicio = new Date()
+// REAL: crea el evento en la BD. Si demoraHoras/demoraMinutos es 0 nace ACTIVO (Spring lo muestra al movil/web
+// usuario de inmediato via /api/v1/eventos/activo); si no, nace PROGRAMADO y el EventoScheduler de Spring lo pasa
+// a ACTIVO solo cuando llegue esa hora (revisa cada 30 s), sin que el admin tenga que estar pendiente.
+export async function crearEvento({ tipo, region, severidad, mensaje, horas, minutos, demoraHoras = 0, demoraMinutos = 0 }) {
+  const inicio = new Date(Date.now() + (demoraHoras * 60 + demoraMinutos) * 60000)
   const fin = new Date(inicio.getTime() + (horas * 60 + minutos) * 60000)
   const respuesta = await fetch('/django/api/admin/eventos/', {
     method: 'POST',

@@ -6,6 +6,10 @@ import { SEV, imagenDe, textoMinutos } from './util'
 const MAX_MENSAJE = 200
 const PASO = 5
 const MAX_MIN = 72 * 60
+const MAX_DEMORA_MIN = 24 * 60
+
+// Hora de reloj a la que empezaria (HH:mm) si faltan `demoraMin` minutos; sin "a las" para componerla segun el lugar
+const horaDeInicio = (demoraMin) => new Date(Date.now() + demoraMin * 60000).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })
 
 const mensajeSugerido = (tipo) => (TIPOS.find((t) => t.valor === tipo.codigo)?.mensaje || `Alerta de ${tipo.nombre.toLowerCase()} en tu zona: resguarda tus plantas.`).slice(0, MAX_MENSAJE)
 
@@ -15,6 +19,7 @@ export default function ModalLanzar({ tipo, regiones, onCerrar, onLanzar }) {
     region: regiones.some((r) => r.codigo === tipo.region_defecto) ? tipo.region_defecto : 'GLOBAL',
     severidad: 'MODERADO',
     minutos: Math.max(PASO, Math.min(MAX_MIN, tipo.duracion_defecto_min || 30)),
+    demoraMin: 0,
     mensaje: (tipo.mensaje_push || mensajeSugerido(tipo)).slice(0, MAX_MENSAJE),
   }))
   const [lanzando, setLanzando] = useState(false)
@@ -28,7 +33,9 @@ export default function ModalLanzar({ tipo, regiones, onCerrar, onLanzar }) {
 
   const poner = (campo, valor) => setDatos((d) => ({ ...d, [campo]: valor }))
   const cambiarTiempo = (delta) => poner('minutos', Math.max(PASO, Math.min(MAX_MIN, datos.minutos + delta * PASO)))
+  const cambiarDemora = (delta) => poner('demoraMin', Math.max(0, Math.min(MAX_DEMORA_MIN, datos.demoraMin + delta * PASO)))
   const valido = datos.mensaje.trim().length > 0 && datos.minutos >= PASO
+  const programado = datos.demoraMin > 0
   const foto = imagenDe(tipo)
 
   const lanzar = async () => {
@@ -41,6 +48,8 @@ export default function ModalLanzar({ tipo, regiones, onCerrar, onLanzar }) {
         severidad: datos.severidad,
         horas: Math.floor(datos.minutos / 60),
         minutos: datos.minutos % 60,
+        demoraHoras: Math.floor(datos.demoraMin / 60),
+        demoraMinutos: datos.demoraMin % 60,
         mensaje: datos.mensaje.trim(),
       })
     } catch (err) {
@@ -79,12 +88,22 @@ export default function ModalLanzar({ tipo, regiones, onCerrar, onLanzar }) {
           </div>
         </div>
 
-        <div className="ad-fld">
-          <span>Duración del evento y tiempo límite para el refugio</span>
-          <div className="ad-paso">
-            <button type="button" aria-label="Menos tiempo" onClick={() => cambiarTiempo(-1)}>−</button>
-            <b>{textoMinutos(datos.minutos)}</b>
-            <button type="button" aria-label="Más tiempo" onClick={() => cambiarTiempo(1)}>+</button>
+        <div className="ad-dos">
+          <div className="ad-fld">
+            <span>¿Cuándo empieza?</span>
+            <div className="ad-paso">
+              <button type="button" aria-label="Empezar antes" disabled={datos.demoraMin === 0} onClick={() => cambiarDemora(-1)}>−</button>
+              <b>{datos.demoraMin === 0 ? 'Ahora' : `En ${textoMinutos(datos.demoraMin)}`}</b>
+              <button type="button" aria-label="Empezar después" onClick={() => cambiarDemora(1)}>+</button>
+            </div>
+          </div>
+          <div className="ad-fld">
+            <span>Duración del evento y tiempo límite para el refugio</span>
+            <div className="ad-paso">
+              <button type="button" aria-label="Menos tiempo" onClick={() => cambiarTiempo(-1)}>−</button>
+              <b>{textoMinutos(datos.minutos)}</b>
+              <button type="button" aria-label="Más tiempo" onClick={() => cambiarTiempo(1)}>+</button>
+            </div>
           </div>
         </div>
 
@@ -93,12 +112,20 @@ export default function ModalLanzar({ tipo, regiones, onCerrar, onLanzar }) {
           <textarea id="lz-msg" className="ad-in" rows={3} maxLength={MAX_MENSAJE} value={datos.mensaje} onChange={(e) => poner('mensaje', e.target.value)} />
         </div>
 
-        <div className="ev-resumen"><IconoAdmin n="alert" />Se notificará a los usuarios de {datos.region === 'GLOBAL' ? 'todas las regiones' : regiones.find((r) => r.codigo === datos.region)?.nombre || datos.region} al lanzar.</div>
+        <div className="ev-resumen">
+          <IconoAdmin n="alert" />
+          {programado
+            ? `Se activará a las ${horaDeInicio(datos.demoraMin)} y recién ahí se notificará a los usuarios de ${datos.region === 'GLOBAL' ? 'todas las regiones' : regiones.find((r) => r.codigo === datos.region)?.nombre || datos.region}.`
+            : `Se notificará a los usuarios de ${datos.region === 'GLOBAL' ? 'todas las regiones' : regiones.find((r) => r.codigo === datos.region)?.nombre || datos.region} al lanzar.`}
+        </div>
         {error && <div className="ad-error" role="alert">{error}</div>}
 
         <div className="ev-modal-pie">
           <button type="button" className="ad-btn ad-btn-g" onClick={onCerrar} disabled={lanzando}>Volver</button>
-          <button type="button" className="ad-btn" onClick={lanzar} disabled={!valido || lanzando}><IconoAdmin n="bolt" />{lanzando ? 'Lanzando…' : 'Lanzar evento y notificar usuarios'}</button>
+          <button type="button" className="ad-btn" onClick={lanzar} disabled={!valido || lanzando}>
+            <IconoAdmin n="bolt" />
+            {lanzando ? (programado ? 'Programando…' : 'Lanzando…') : programado ? `Programar para las ${horaDeInicio(datos.demoraMin)}` : 'Lanzar evento y notificar usuarios'}
+          </button>
         </div>
       </div>
     </div>

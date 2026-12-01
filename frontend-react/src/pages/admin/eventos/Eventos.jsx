@@ -55,7 +55,8 @@ export default function Eventos() {
     setALanzar(null)
     await cargar()
     avisarMenu()
-    avisar('Evento lanzado: los usuarios ya lo reciben')
+    const demorado = (datos.demoraHoras || 0) > 0 || (datos.demoraMinutos || 0) > 0
+    avisar(demorado ? 'Evento programado: se activará solo cuando llegue su hora' : 'Evento lanzado: los usuarios ya lo reciben')
   }
 
   const cancelar = async (evento) => {
@@ -100,6 +101,9 @@ export default function Eventos() {
 
   const { cargando, eventos, tipos, error } = estado
   const activo = eventos.find((e) => e.estado === 'ACTIVO' && new Date(e.fecha_fin) > new Date())
+  // Solo puede haber uno PROGRAMADO a la vez (lo exige Django); el scheduler de Spring lo pasa a ACTIVO solo
+  const programado = !activo && eventos.find((e) => e.estado === 'PROGRAMADO')
+  const bloqueado = Boolean(activo || programado)
 
   if (vista.modo === 'formulario') {
     return (
@@ -137,12 +141,17 @@ export default function Eventos() {
           <section className="ad-card ad-c">
             <div className="ev-tipo-fila">
               <h3>Tipos de evento</h3>
-              <small className="ad-small">{tipos.length} {tipos.length === 1 ? 'tipo' : 'tipos'} · {activo ? <b className="ev-en-curso-t">1 activo en curso</b> : 'ninguno en curso'}</small>
+              <small className="ad-small">{tipos.length} {tipos.length === 1 ? 'tipo' : 'tipos'} · {activo ? <b className="ev-en-curso-t">1 activo en curso</b> : programado ? <b className="ev-en-curso-t">1 programado</b> : 'ninguno en curso'}</small>
             </div>
-            {activo && <div className="ad-aviso"><IconoAdmin n="alert" /><span>Ya hay un evento en curso. Solo puede haber uno a la vez: cancélalo o espera a que termine.</span></div>}
+            {bloqueado && (
+              <div className="ad-aviso">
+                <IconoAdmin n="alert" />
+                <span>{activo ? 'Ya hay un evento en curso.' : 'Ya hay un evento programado.'} Solo puede haber uno a la vez: cancélalo o espera a que {activo ? 'termine' : 'se active'}.</span>
+              </div>
+            )}
             <div className="ev-rejilla">
               {tipos.map((t) => (
-                <TarjetaTipo key={t.id_tipo_desastre} tipo={t} hayActivo={Boolean(activo)} cambiando={cambiandoId === t.id_tipo_desastre} onAlternar={alternar} onLanzar={setALanzar} onEditar={(x) => setVista({ modo: 'formulario', tipo: x })} />
+                <TarjetaTipo key={t.id_tipo_desastre} tipo={t} hayActivo={bloqueado} cambiando={cambiandoId === t.id_tipo_desastre} onAlternar={alternar} onLanzar={setALanzar} onEditar={(x) => setVista({ modo: 'formulario', tipo: x })} />
               ))}
               <button type="button" className="ev-nuevo" onClick={() => setVista({ modo: 'formulario', tipo: null })}>
                 <span><IconoAdmin n="plus" /></span>
@@ -153,7 +162,7 @@ export default function Eventos() {
           </section>
 
           <div className="ev-lado">
-            <EventoEnCurso evento={activo} tipos={tipos} cancelando={cancelando} onCancelar={() => cancelar(activo)} />
+            <EventoEnCurso evento={activo} programado={programado} tipos={tipos} cancelando={cancelando} onCancelar={() => cancelar(activo || programado)} />
             <HistorialEventos eventos={eventos} tipos={tipos} onVerEfecto={setVerEfecto} />
           </div>
         </div>
